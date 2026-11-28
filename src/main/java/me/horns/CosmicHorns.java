@@ -47,7 +47,8 @@ public final class CosmicHorns extends JavaPlugin implements Listener, TabExecut
         World w = Bukkit.getWorlds().get(0);
         Path dir = w.getWorldFolder().toPath().resolve("datapacks").resolve("cosmic_horns");
         boolean changed = false;
-        List<String> files = new ArrayList<>(List.of("pack.mcmeta"));
+        List<String> files = new ArrayList<>(List.of("pack.mcmeta", "data/minecraft/tags/instrument/goat_horns.json",
+                "data/minecraft/tags/instrument/regular_goat_horns.json", "data/minecraft/tags/instrument/screaming_goat_horns.json"));
         for (String h : horns) files.add("data/cosmic/instrument/" + h + ".json");
         for (String f : files) {
             try (InputStream in = getResource("datapack/" + f)) {
