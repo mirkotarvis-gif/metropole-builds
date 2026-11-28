@@ -1,0 +1,12 @@
+{
+  "sound_event": {
+    "sound_id": "cosmic:horn.victory",
+    "range": 256.0
+  },
+  "use_duration": 5.0,
+  "range": 256.0,
+  "description": {
+    "translate": "instrument.cosmic.victory",
+    "fallback": "Victory"
+  }
+}

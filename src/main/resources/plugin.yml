@@ -1,0 +1,13 @@
+name: CosmicHorns
+version: 1.0.0
+main: me.horns.CosmicHorns
+api-version: '1.21'
+description: 8 new goat horns (Thunder, Echo, Howl, Siren, Dawn, Dread, Victory, Abyss)
+commands:
+  horns:
+    description: Give or list the new goat horns
+    usage: /horns list | give <player> <horn|random|all>
+    permission: cosmichorns.admin
+permissions:
+  cosmichorns.admin:
+    default: op

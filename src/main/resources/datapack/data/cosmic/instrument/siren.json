@@ -1,0 +1,12 @@
+{
+  "sound_event": {
+    "sound_id": "cosmic:horn.siren",
+    "range": 256.0
+  },
+  "use_duration": 6.0,
+  "range": 256.0,
+  "description": {
+    "translate": "instrument.cosmic.siren",
+    "fallback": "Siren"
+  }
+}

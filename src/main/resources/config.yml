@@ -1,0 +1,8 @@
+# chance a goat's horn drop is one of the new horns instead of a vanilla one
+goat-drop-chance: 0.5
+# chance a new horn is added to pillager outpost / ancient city / mansion / trial chamber chests
+chest-chance: 0.35
+# optional: link to CosmicHorns_ResourcePack.zip so players get the sounds + textures on join
+resource-pack-url: ""
+resource-pack-sha1: ""
+resource-pack-required: false
