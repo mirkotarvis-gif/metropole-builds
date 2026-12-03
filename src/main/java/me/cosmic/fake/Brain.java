@@ -45,6 +45,8 @@ final class Brain {
         if (now % 10 == 0) upkeep(b, now);
         retotem(b, now);
         if (webEscape(b, now)) return;
+        if (b.mode != null && now > b.modeUntil) { b.mode = null; b.modeSpot = null; }
+        if (b.mode != null && order(b, now)) return;
         LivingEntity t = st.b("combat") ? target(b, now) : null;
         b.curTarget = t == null ? null : t.getUniqueId();
         if (b.eatTicks > 0) {
@@ -813,13 +815,56 @@ final class Brain {
         Entity le = leaderEnt(b); if (le == null || !le.getWorld().equals(b.p.getWorld())) return false;
         Location L = le.getLocation(); double yaw = Math.toRadians(L.getYaw());
         double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;            // forward + right vectors
-        Location slot = L.clone().add(rx * b.offRight - fx * b.offBack, 0, rz * b.offRight - fz * b.offBack);
+        Location slot = L.clone().add((rx * b.offRight - fx * b.offBack) * b.spread, 0, (rz * b.offRight - fz * b.offBack) * b.spread);
         double d = flat(b.p.getLocation(), slot);
         if (escape(b, slot, d, now)) { escapeStep(b, slot); return true; }
         if (d < 0.6) { face(b, b.p.getEyeLocation().clone().add(fx * 5, 0, fz * 5), aimStep(b) * 0.5); habits(b); return true; }
         face(b, slot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1;
         if (d > 4) run(b, d > 10, now); else { b.p.setSprinting(false); unstick(b); }
         return true;
+    }
+    /** leader orders: retreat, hold, destroy, scatter, guard */
+    boolean order(Bot b, long now) {
+        Player p = b.p; Entity le = leaderEnt(b);
+        switch (b.mode) {
+            case "retreat" -> {
+                if (le == null) return false;
+                Location L = le.getLocation(); Vector back = L.getDirection().setY(0); if (back.lengthSquared() < 1e-4) back = new Vector(0, 0, 1); back.normalize();
+                double ang = (b.offRight * 0.7 + b.offBack * 1.3); Location goal = L.clone().add(Math.cos(ang) * 2.5, 0, Math.sin(ang) * 2.5).add(back.multiply(-2));
+                double d = flat(p.getLocation(), goal);
+                if (escape(b, goal, d, now)) { escapeStep(b, goal); return true; }
+                if (d > 1.2) { face(b, goal.clone().add(0, 1.6, 0), aimStep(b) * 2); b.forward = 1; run(b, true, now); }
+                else face(b, p.getEyeLocation().add(L.getDirection().multiply(5)), aimStep(b));
+                if (p.getHealth() < maxHp(p) * 0.5 && b.eatTicks == 0) upkeep(b, now);
+                return true;
+            }
+            case "hold" -> { if (b.modeSpot == null) b.modeSpot = p.getLocation(); double d = flat(p.getLocation(), b.modeSpot); if (d > 1) { face(b, b.modeSpot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1; unstick(b); } return false; }
+            case "scatter" -> {
+                if (b.modeSpot == null) { double a = rnd.nextDouble() * Math.PI * 2; b.modeSpot = p.getLocation().add(Math.cos(a) * 30, 0, Math.sin(a) * 30); }
+                face(b, b.modeSpot.clone().add(0, 1.6, 0), aimStep(b) * 2); b.forward = 1; run(b, true, now); return true;
+            }
+            case "guard" -> {
+                if (le == null) return false; LivingEntity t = target(b, now);
+                if (t != null && dist(le, t) < 10) return false;
+                double ang = (b.offRight * 1.7 + b.offBack) % (Math.PI * 2); Location goal = le.getLocation().add(Math.cos(ang) * 4, 0, Math.sin(ang) * 4);
+                double d = flat(p.getLocation(), goal); if (d > 1) { face(b, goal.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1; if (d > 5) run(b, true, now); else unstick(b); }
+                else face(b, p.getEyeLocation().add(goal.clone().subtract(le.getLocation()).toVector().multiply(3)), aimStep(b) * 0.5);
+                return true;
+            }
+            case "destroy" -> {
+                if (b.modeSpot == null) return false;
+                Block best = null; double bd = 1e9; Location me = p.getEyeLocation();
+                for (int dx = -4; dx <= 4; dx++) for (int dy = -2; dy <= 4; dy++) for (int dz = -4; dz <= 4; dz++) {
+                    Block x = me.getBlock().getRelative(dx, dy, dz); Material m = x.getType();
+                    if (!m.isSolid() || m.getHardness() < 0 || m == Material.BEDROCK || x.getLocation().distance(b.modeSpot) > 12) continue;
+                    double dd = x.getLocation().add(0.5, 0.5, 0.5).distanceSquared(me); if (dd < bd && dd < 20) { bd = dd; best = x; } }
+                if (best != null) { face(b, best.getLocation().add(0.5, 0.5, 0.5), aimStep(b) * 2); if (now % 4 == b.name.hashCode() % 4 + 0 || rnd.nextInt(3) == 0) { best.breakNaturally(); p.swingMainHand(); } }
+                double d = flat(p.getLocation(), b.modeSpot);
+                if (d > 6 || best == null) { face(b, b.modeSpot.clone().add(rnd.nextGaussian() * 3, 1.6, rnd.nextGaussian() * 3), aimStep(b)); b.forward = 1; if (d > 10) run(b, true, now); else unstick(b); }
+                return true;
+            }
+        }
+        return false;
     }
     /** stuck in a hole or a cave: pearl, wind charge, pillar or mine out */
     boolean escape(Bot b, Location goal, double d, long now) {

@@ -358,6 +358,55 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
             b.spawnedAt = ticks;
         }, 20L);
     }
+    // ================================================================ leader orders in chat (hidden)
+    @EventHandler(priority = EventPriority.LOWEST) public void onOrder(org.bukkit.event.player.AsyncPlayerChatEvent e) {
+        Player p = e.getPlayer(); String msg = e.getMessage().trim().toLowerCase(Locale.ROOT).replaceAll("[!?.]", "");
+        String[] w = msg.split("\\s+"); if (w.length == 0) return;
+        java.util.Set<String> words = java.util.Set.of("attack", "charge", "destroy", "retreat", "fall", "follow", "form", "regroup", "stop", "hold", "scatter", "guard", "defend", "protect", "spread", "tighten", "pearl", "jump", "kill", "back");
+        if (!words.contains(w[0])) return;
+        boolean leads = false; for (Bot b : bots.values()) if (p.getName().equalsIgnoreCase(b.leader)) { leads = true; break; }
+        if (!leads) return;
+        e.setCancelled(true);
+        Bukkit.getScheduler().runTask(this, () -> order(p, w));
+    }
+    void order(Player p, String[] w) {
+        List<Bot> mine = new ArrayList<>(); for (Bot b : bots.values()) if (p.getName().equalsIgnoreCase(b.leader) && b.p.isOnline()) mine.add(b);
+        String rest = w.length > 1 ? String.join("", Arrays.copyOfRange(w, 1, w.length)) : "";
+        org.bukkit.util.RayTraceResult rt = p.getWorld().rayTraceBlocks(p.getEyeLocation(), p.getEyeLocation().getDirection(), 120);
+        Location look = rt != null && rt.getHitBlock() != null ? rt.getHitBlock().getLocation().add(0.5, 1, 0.5) : null;
+        long until = ticks + 20L * 60;
+        for (Bot b : mine) {
+            switch (w[0]) {
+                case "attack", "charge", "kill" -> {
+                    b.mode = null; b.targets.clear(); b.forced = null;
+                    if (!rest.isEmpty()) {
+                        for (Bot o : bots.values()) if (o.squad != null && o.squad.replace(" ", "").equalsIgnoreCase(rest)) b.targets.add(o.name);
+                        Store.Faction f = null; for (String k : store.factions.keySet()) if (k.replace(" ", "").equalsIgnoreCase(rest)) f = store.factions.get(k);
+                        if (f != null) for (String m : f.members) b.targets.add(m);
+                        if (b.targets.isEmpty()) { Player o = findPlayer(w[1]); if (o != null) b.targets.add(o.getName()); }
+                    } else {
+                        Entity hit = null; double bd = 1e9;
+                        for (Entity en : p.getNearbyEntities(60, 30, 60)) { if (!(en instanceof LivingEntity) || en == p || bot(en.getName()) != null && p.getName().equalsIgnoreCase(bot(en.getName()).leader)) continue;
+                            org.bukkit.util.Vector to = en.getLocation().add(0, 1, 0).toVector().subtract(p.getEyeLocation().toVector()); double ang = to.angle(p.getEyeLocation().getDirection());
+                            if (ang < 0.2 && to.length() < bd) { bd = to.length(); hit = en; } }
+                        if (hit != null) b.forced = hit.getUniqueId();
+                    }
+                }
+                case "destroy" -> { b.mode = "destroy"; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until; b.targets.clear(); b.forced = null; }
+                case "retreat", "fall", "back" -> { b.mode = "retreat"; b.modeUntil = ticks + 20L * 30; b.targets.clear(); b.forced = null; b.revenge = null; }
+                case "follow", "form", "regroup" -> { b.mode = null; b.targets.clear(); b.forced = null; b.revenge = null; }
+                case "stop", "hold" -> { b.mode = "hold"; b.modeSpot = b.p.getLocation(); b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
+                case "scatter" -> { b.mode = "scatter"; b.modeSpot = null; b.modeUntil = ticks + 20L * 8; }
+                case "guard", "defend", "protect" -> { b.mode = "guard"; b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
+                case "spread" -> b.spread = Math.min(4, b.spread * 1.5);
+                case "tighten" -> b.spread = Math.max(0.5, b.spread / 1.5);
+            }
+        }
+        if (w[0].equals("pearl") && look != null) {
+            ItemStack fake = pearlHorn(mine.size(), null); org.bukkit.event.player.PlayerInteractEvent ev = new org.bukkit.event.player.PlayerInteractEvent(p, org.bukkit.event.block.Action.RIGHT_CLICK_AIR, fake, null, org.bukkit.block.BlockFace.UP);
+            onHorn(ev);
+        }
+    }
     // ================================================================ pearl horn
     final NamespacedKey HORN = new NamespacedKey(this, "pearl_horn"), HORN_SQ = new NamespacedKey(this, "pearl_horn_squad");
     ItemStack pearlHorn(int n, String squad) {
