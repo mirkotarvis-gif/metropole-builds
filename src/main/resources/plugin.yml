@@ -1,0 +1,13 @@
+name: ClaudeBridge
+version: 1.3.0
+main: me.bridge.ClaudeBridge
+api-version: '1.21'
+description: Lets Claude build on the server through a GitHub repo.
+commands:
+  claude:
+    description: Scan terrain for Claude and place Claude's builds
+    usage: /claude scan | list | preview | build | undo | stop
+    permission: claudebridge.use
+permissions:
+  claudebridge.use:
+    default: op
