@@ -19,6 +19,13 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
     static final String G = "§a", R = "§c", Y = "§e", W = "§f", D = "§7";
 
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
+        // spoken orders from the CosmicVoice client mod: any squad leader may send them
+        if (a.length > 1 && a[0].equalsIgnoreCase("voice") && s instanceof Player vp) {
+            String text = String.join(" ", Arrays.copyOfRange(a, 1, a.length));
+            if (!pl.isLeader(vp.getUniqueId())) { vp.sendActionBar(R + "You don't lead any bots"); return true; }
+            if (!pl.spoken(vp, text)) vp.sendActionBar(R + "Didn't get that: " + W + text);
+            return true;
+        }
         if (!pl.allowed(s)) { s.sendMessage(R + "You can't use bot commands."); return true; }
         if (a.length > 0 && a[0].equalsIgnoreCase("reload")) pl.loadAllowed();
         if (a.length == 0) { help(s); return true; }
@@ -104,6 +111,12 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                     int total = have + list.size(), cols = Math.max(1, (int) Math.ceil(Math.sqrt(total * 1.5)));
                     for (int i = 0; i < list.size(); i++) { Bot b = list.get(i); int k = have + i; b.squad = name; b.leader = leader; b.offRight = (k % cols - (cols - 1) / 2.0) * 2; b.offBack = 3 + (k / cols) * 2; b.mode = null; }
                     s.sendMessage(G + "Added " + list.size() + " bots to " + W + name + G + " (" + total + " total), leader " + W + leader);
+                }
+                case "hide", "show" -> {
+                    boolean h = a[0].equalsIgnoreCase("hide");
+                    if (a.length < 2) { s.sendMessage(R + "/pb " + a[0] + " <squad|all>"); return true; }
+                    int n = 0; for (Bot b : pl.bots.values()) if (b.p.isOnline() && (a[1].equalsIgnoreCase("all") || a[1].equalsIgnoreCase(b.squad)) && b.hidden != h) { pl.hide(b, h); n++; }
+                    s.sendMessage(G + (h ? "Hid " : "Showed ") + n + " bots" + D + (h ? " (still online. a pearl horn brings them back)" : ""));
                 }
                 case "squads" -> {
                     Map<String, Integer> cnt = new TreeMap<>(); Map<String, String> l = new HashMap<>();
@@ -440,7 +453,7 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
         if (a.length > 1 && a[0].equalsIgnoreCase("bot-management")) { if (a.length == 2) { out.addAll(List.of("list", "inventory", "mass-spawn", "stop-spawn", "attack", "stop-attack")); String l = a[1].toLowerCase(Locale.ROOT); out.removeIf(x -> !x.startsWith(l)); return out; } a = Arrays.copyOfRange(a, 1, a.length); }
         if (a.length > 1 && a[0].equalsIgnoreCase("kit")) { if (a.length == 2) { out.addAll(List.of("create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random")); String l = a[1].toLowerCase(Locale.ROOT); out.removeIf(x -> !x.startsWith(l)); return out; } a = Arrays.copyOfRange(a, 1, a.length); }
         String a0 = a[0].toLowerCase(Locale.ROOT);
-        if (a.length == 1) out.addAll(List.of("bot-management", "kit", "spawn", "remove", "removeall", "reload", "list", "inventory", "gui", "war", "style", "graveyard", "mass-spawn", "formation", "squad", "leader", "squads", "pearlhorn", "stop-spawn", "attack", "stop-attack", "target", "difficulty", "faction", "create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random", "path", "settings"));
+        if (a.length == 1) out.addAll(List.of("bot-management", "kit", "spawn", "remove", "removeall", "reload", "list", "inventory", "gui", "war", "style", "graveyard", "mass-spawn", "formation", "squad", "leader", "squads", "pearlhorn", "hide", "show", "stop-spawn", "attack", "stop-attack", "target", "difficulty", "faction", "create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random", "path", "settings"));
         else if (a.length == 2) switch (a0) {
             case "remove", "inventory", "attack", "stop-attack" -> out.addAll(bots);
             case "faction" -> out.addAll(List.of("list", "create", "delete", "info", "add", "remove", "add-near", "add-all", "hostile", "attack", "give", "tp", "path", "kit"));

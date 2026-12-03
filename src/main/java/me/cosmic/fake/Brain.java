@@ -101,7 +101,7 @@ final class Brain {
             LivingEntity foe = null; double fd = 1e9;
             for (Player o : p.getWorld().getPlayers()) {
                 if (o == p || !st.hostile(b.name, o.getName()) || !valid(b, o, 160, true)) continue;
-                double dd = dist(p, o); if (dd < fd) { fd = dd; foe = o; }
+                double dd = score(b, o); if (dd < fd) { fd = dd; foe = o; }
             }
             b.warCache = foe;
             if (foe != null) return foe;
@@ -127,9 +127,21 @@ final class Brain {
                 else want = st.b("target-mobs") && le instanceof Enemy;
             }
             if (!want) continue;
-            double d = dist(p, le); if (d < bd) { bd = d; best = le; }
+            double d = score(b, le); if (d < bd) { bd = d; best = le; }
         }
+        if (best != null) b.sticky = best;
         return best;
+    }
+    /** each bot picks targets its own way: nearest, weakest, stays on one, or whoever is on the leader */
+    double score(Bot b, LivingEntity le) {
+        double d = dist(b.p, le);
+        if (!st.b("personalities")) return d;
+        switch (b.pick) {
+            case 1 -> { return d * 0.4 + le.getHealth() * 1.2; }
+            case 2 -> { return b.sticky != null && b.sticky.equals(le) ? d - 12 : d; }
+            case 3 -> { Entity ld = leaderEnt(b); return ld != null && ld.getWorld().equals(le.getWorld()) ? d * 0.4 + dist(ld, le) : d; }
+            default -> { return d; }
+        }
     }
     /** same faction, or both without a faction */
     boolean team(Bot a, Bot c) {
@@ -148,6 +160,8 @@ final class Brain {
         if (e.equals(b.p) || e.isDead() || !e.isValid() || e instanceof ArmorStand || !e.getWorld().equals(b.p.getWorld())) return false;
         if (dist(b.p, e) > range) return false;
         if (e instanceof Player o) {
+            Bot ob = pl.bot(o.getName()); if (ob != null && ob.hidden) return false;
+            if (b.squad != null && b.squad.equalsIgnoreCase(pl.squadOf(o))) return false;   // never our own squad or our leader
             if (!st.b("attack-invincible") && (o.getGameMode() == GameMode.CREATIVE || o.getGameMode() == GameMode.SPECTATOR)) return false;
             if (!ordered && st.sameFaction(b.name, o.getName()) && !st.b("friendly-fire")) return false;
         }
@@ -172,6 +186,9 @@ final class Brain {
         track(b, t);
         double hp = p.getHealth(), max = maxHp(p);
         if (antiMace(b, t, now)) return;
+        if (st.b("personalities") && b.brave < 0.3 && now - b.fightStart < 50 && d > 3.2 && d < 8 && squad(b, t).size() < 2) {
+            aim(b, t, now); b.forward = d < 5 ? -0.4f : 0; b.strafe = 0.8f * b.strafeDir; if (rnd.nextInt(20) == 0) b.strafeDir = -b.strafeDir; return;   // waits for a teammate to go in first
+        }
         if (placeStep(b, now)) { approach(b, t, d, st.d("melee-range"), now); return; }
         PlayerInventory inv = p.getInventory();
         // golden apple mid-fight when low (backs off while eating)
@@ -182,7 +199,7 @@ final class Brain {
         // ender pearl to close the gap
         if (st.b("pearls") && d > 14 && d < 45 && now - b.lastPearl > 80 && skill(b) >= 0.4 && has(inv, Material.ENDER_PEARL) && !p.hasCooldown(Material.ENDER_PEARL)) { pearl(b, t, now); return; }
         // retreat when low
-        if (st.b("retreat") && hp < max * b.style.retreatHp * 1.2 && d < 10) {
+        if (st.b("retreat") && hp < max * (st.b("personalities") ? b.hpBail : b.style.retreatHp * 1.2) && d < 10) {
             if (st.b("cobwebs") && d < 3.5) cobweb(b, t, now);
             Vector away = p.getLocation().toVector().subtract(t.getLocation().toVector()).setY(0);
             if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
@@ -313,7 +330,7 @@ final class Brain {
         if (b.style == Style.RUSHER && d > range) { b.forward = 1; run(b, true, now); }
         if (now < b.pauseUntil && d < range + 3) { b.forward = 0; b.strafe = 0; return; } // a human-like hesitation
         if (!god(b) && d < range + 2 && rnd.nextInt(140) == 0) b.pauseUntil = now + 3 + rnd.nextInt(8);
-        if (d > range - 0.6) { b.forward = 1; run(b, d > 6, now); }
+        if (d > range - 0.6) { b.forward = 1; run(b, d > 6, now); if (st.b("personalities") && d > range + 3 && d < 18) b.strafe = (float) Math.max(-1, Math.min(1, b.flank * 0.5)); }
         else if (d < 1.2) b.forward = -0.5f;
         else b.forward = (float) (rnd.nextDouble() * 0.6 - 0.2); // small random in/out steps instead of standing still
         // strafe: random direction changes at random times, random strength
@@ -868,15 +885,30 @@ final class Brain {
     }
     /** stuck in a hole or a cave: pearl, wind charge, pillar or mine out */
     boolean escape(Bot b, Location goal, double d, long now) {
-        Player p = b.p; double dy = goal.getY() - p.getLocation().getY();
+        Player p = b.p; double dy = goal.getY() - p.getLocation().getY(); Location l = p.getLocation();
+        // only when we've fallen behind: close enough = just walk, no tricks
+        if (d < 7 && Math.abs(dy) < 3) { b.bestD = 1e9; b.progAt = now; b.stuckPos = null; if (b.escapeTry == 4 && p.isSneaking()) p.setSneaking(false); b.escapeTry = -1; return false; }
         if (d + Math.abs(dy) < b.bestD - 1) { b.bestD = d + Math.abs(dy); b.progAt = now; }
-        if (d < 2 && Math.abs(dy) < 2) { b.bestD = 1e9; b.progAt = now; return false; }
-        if (now - b.progAt < 40) return false;
-        if (now < b.escapeAt) return b.escapeTry == 2 || b.escapeTry == 3;
-        b.escapeTry = (b.escapeTry + 1 + rnd.nextInt(3)) % 4; b.escapeAt = now + (b.escapeTry >= 2 ? 60 : 30);
-        World w = p.getWorld(); Location l = p.getLocation();
+        // still moving fine = not stuck (the leader may just be walking away)
+        if (b.stuckPos == null || !b.stuckPos.getWorld().equals(l.getWorld())) { b.stuckPos = l.clone(); b.stuckChk = now; }
+        else if (now - b.stuckChk >= 20) { if (b.stuckPos.distanceSquared(l) > 2.5) b.progAt = now; b.stuckPos = l.clone(); b.stuckChk = now; }
+        if (now - b.progAt < 50) return false;
+        if (now < b.escapeAt) return b.escapeTry >= 2;
+        // pick the move that fits: wall ahead = mine, gap ahead = bridge, goal above = pillar / wind charge, very far = pearl
+        org.bukkit.util.Vector to = goal.toVector().subtract(l.toVector()); Location lk = l.clone(); lk.setDirection(to);
+        Block feet = l.getBlock(), ahead = feet.getRelative(yawFace(lk.getYaw()));
+        boolean wall = ahead.getType().isSolid() || ahead.getRelative(0, 1, 0).getType().isSolid();
+        boolean gap = ahead.getRelative(0, -1, 0).isPassable() && ahead.getRelative(0, -2, 0).isPassable() && dy > -4;
+        if (d > 30 && has(p.getInventory(), Material.ENDER_PEARL) && rnd.nextInt(3) == 0) b.escapeTry = 0;
+        else if (dy > 2.5) b.escapeTry = rnd.nextBoolean() ? 1 : 2;
+        else if (gap) b.escapeTry = 4;
+        else if (wall) b.escapeTry = 3;
+        else b.escapeTry = rnd.nextBoolean() ? 1 : 3;
+        b.escapeAt = now + (b.escapeTry >= 2 ? 60 : 30); b.progAt = now - 30;
+        World w = p.getWorld();
         switch (b.escapeTry) {
             case 0 -> { // pearl toward the goal
+                take(p.getInventory(), Material.ENDER_PEARL);
                 org.bukkit.util.Vector v = goal.toVector().subtract(p.getEyeLocation().toVector()); double h = Math.hypot(v.getX(), v.getZ());
                 Location look = l.clone(); look.setDirection(v); Nms.rotate(b.nms, look.getYaw(), -35);
                 org.bukkit.entity.EnderPearl pe = p.launchProjectile(org.bukkit.entity.EnderPearl.class);
@@ -890,7 +922,7 @@ final class Brain {
             }
             default -> {}
         }
-        return b.escapeTry == 2 || b.escapeTry == 3;
+        return b.escapeTry >= 2;
     }
     /** pillar up (2) or mine forward/up (3) while an escape is running */
     void escapeStep(Bot b, Location goal) {
@@ -906,6 +938,13 @@ final class Brain {
             for (Block x : new Block[]{feet.getRelative(f), feet.getRelative(f).getRelative(0, 1, 0), up ? feet.getRelative(0, 2, 0) : null, up ? feet.getRelative(f).getRelative(0, 2, 0) : null})
                 if (x != null && x.getType().isSolid() && x.getType().getHardness() >= 0 && x.getType() != Material.BEDROCK) { x.breakNaturally(); p.swingMainHand(); break; }
             b.forward = 1; if (up && Nms.onGround(b.nms)) b.jump = true;
+        } else if (b.escapeTry == 4) {   // bridge: crouch to the edge and place under the next block
+            org.bukkit.util.Vector to = goal.toVector().subtract(l.toVector()); Location look = l.clone(); look.setDirection(to);
+            Nms.rotate(b.nms, look.getYaw(), 75); p.setSneaking(true);
+            Block next = l.getBlock().getRelative(yawFace(look.getYaw())).getRelative(0, -1, 0);
+            if (next.isPassable()) { next.setType(Material.COBBLESTONE); p.swingMainHand(); }
+            b.forward = 0.6f;
+            if (!l.getBlock().getRelative(yawFace(look.getYaw())).getRelative(0, -1, 0).isPassable() && flat(l, goal) < 4) p.setSneaking(false);
         }
     }
     org.bukkit.block.BlockFace yawFace(float yaw) { int i = Math.floorMod(Math.round(yaw / 90f), 4); return new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.WEST, org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.EAST}[i]; }

@@ -173,12 +173,13 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 b.asleep = !near;
             }
         }
+        if (ticks % 20 == 0) { leaderSquad.clear(); for (Bot b : bots.values()) if (b.leader != null && b.squad != null) leaderSquad.put(b.leader.toLowerCase(Locale.ROOT), b.squad); }
         if (saveSoon && ticks % 100 == 0) { saveSoon = false; saveBotsNow(); }
         for (Bot b : new ArrayList<>(bots.values())) {
             try {
                 if (!b.p.isOnline()) { bots.remove(b.name.toLowerCase(Locale.ROOT)); continue; }
                 if (ticks % 20 == 0) Nms.keepAlive(b.nms);
-                if (b.p.isDead() || b.asleep) continue;
+                if (b.p.isDead() || b.asleep || b.hidden) continue;
                 boolean manual = !b.acts.isEmpty() || b.manualForward != 0 || b.manualStrafe != 0;
                 if (manual) { manual(b); b.forward = b.manualForward; b.strafe = b.manualStrafe; b.jump = b.acts.containsKey("jump") && !b.acts.get("jump").once; }
                 else brain.tick(b, ticks);
@@ -337,6 +338,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         if (src instanceof Projectile pr) { ProjectileSource ps = pr.getShooter(); if (ps instanceof Entity en) src = en; }
         if (src instanceof Player hp && e.getEntity() instanceof LivingEntity && bot(hp.getName()) == null) lastHit.put(hp.getUniqueId(), new Object[]{e.getEntity().getUniqueId(), ticks});
         if (!(e.getEntity() instanceof Player victim)) return;
+        if (src instanceof Player sp && !sp.equals(victim)) { String sa = squadOf(sp), sv = squadOf(victim); if (sa != null && sa.equalsIgnoreCase(sv)) { e.setCancelled(true); return; } }
         if (src instanceof Player att && !store.b("friendly-fire") && store.sameFaction(att.getName(), victim.getName()) && !att.equals(victim)) { e.setCancelled(true); return; }
         Bot b = bot(victim.getName());
         // teamwork: bots on the same team don't hurt each other (sweeps, arrows, carts) unless one was told to attack the other
@@ -460,6 +462,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         for (int i = 0; i < Math.min(n, pick.size()); i++) { Bot b = pick.get(i); final int k = i;
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (!b.p.isOnline() || b.p.isDead()) return;
+                if (b.hidden) hide(b, false);
                 double ang = k * 2.39996, r = Math.sqrt(k) * 1.4;
                 Location sky = spot.clone().add(Math.cos(ang) * r, 70 + (k % 5) * 3, Math.sin(ang) * r);
                 org.bukkit.entity.EnderPearl pe = w.spawn(sky, org.bukkit.entity.EnderPearl.class);
@@ -468,6 +471,17 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
             }, k / 3);
         }
     }
+    final Map<String, String> leaderSquad = new HashMap<>();
+    /** the squad a player is in: a bot's own squad, or the squad a real player leads */
+    String squadOf(Player p) { Bot b = bot(p.getName()); return b != null ? b.squad : leaderSquad.get(p.getName().toLowerCase(Locale.ROOT)); }
+    /** vanish a bot: gone from the world and tab for everyone, but still online. it wakes up when a horn calls it */
+    void hide(Bot b, boolean h) {
+        b.hidden = h;
+        for (Player o : Bukkit.getOnlinePlayers()) if (o != b.p) { if (h) o.hidePlayer(this, b.p); else o.showPlayer(this, b.p); }
+        b.p.setInvulnerable(h); b.p.setCollidable(!h);
+        if (h) { b.forward = 0; b.strafe = 0; b.jump = false; b.curTarget = null; }
+    }
+    @EventHandler public void onJoinHide(org.bukkit.event.player.PlayerJoinEvent e) { for (Bot b : bots.values()) if (b.hidden && b.p != e.getPlayer()) e.getPlayer().hidePlayer(this, b.p); }
     @EventHandler public void onQuit(PlayerQuitEvent e) {
         Bot b = bot(e.getPlayer().getName());
         if (b != null && !b.removing) getLogger().warning("Bot " + b.name + " left on its own (" + e.getReason() + ")");
