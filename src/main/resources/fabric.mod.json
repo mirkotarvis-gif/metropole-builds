@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "cosmicvoice",
+  "version": "${version}",
+  "name": "CosmicVoice",
+  "description": "Hold a key and shout orders at your CosmicBots squad. Speech is recognised on your own PC and sent as /pb voice.",
+  "authors": ["Mirko"],
+  "environment": "client",
+  "entrypoints": { "client": ["me.cosmic.voice.CosmicVoice"] },
+  "depends": { "fabricloader": ">=0.16.0", "fabric-api": "*", "minecraft": "~1.21.11", "java": ">=21" }
+}
