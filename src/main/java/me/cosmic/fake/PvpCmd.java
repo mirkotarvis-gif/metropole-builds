@@ -82,7 +82,7 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                 case "pearlhorn", "pearl-horn" -> {
                     if (!(s instanceof Player p)) { s.sendMessage(R + "In game only"); return true; }
                     int n = a.length > 1 ? Integer.parseInt(a[1]) : 10;
-                    p.getInventory().addItem(pl.pearlHorn(n)); s.sendMessage(G + "Pearl Horn (" + n + ") given");
+                    p.getInventory().addItem(pl.pearlHorn(n, a.length > 2 ? a[2] : null));
                 }
                 case "squads" -> {
                     Map<String, Integer> cnt = new TreeMap<>(); Map<String, String> l = new HashMap<>();

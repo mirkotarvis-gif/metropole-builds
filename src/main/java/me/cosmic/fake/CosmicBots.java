@@ -359,43 +359,43 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         }, 20L);
     }
     // ================================================================ pearl horn
-    final NamespacedKey HORN = new NamespacedKey(this, "pearl_horn");
-    ItemStack pearlHorn(int n) {
+    final NamespacedKey HORN = new NamespacedKey(this, "pearl_horn"), HORN_SQ = new NamespacedKey(this, "pearl_horn_squad");
+    ItemStack pearlHorn(int n, String squad) {
         ItemStack it = new ItemStack(Material.GOAT_HORN); org.bukkit.inventory.meta.ItemMeta m = it.getItemMeta();
-        m.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Pearl Horn " + ChatColor.LIGHT_PURPLE + "(" + n + ")");
-        m.setLore(List.of(ChatColor.GRAY + "Blow it: " + n + " of your warriors pearl", ChatColor.GRAY + "to where you're looking"));
-        m.getPersistentDataContainer().set(HORN, org.bukkit.persistence.PersistentDataType.INTEGER, n); m.setEnchantmentGlintOverride(true);
-        it.setItemMeta(m); return it;
+        m.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Pearl Horn " + ChatColor.LIGHT_PURPLE + "(" + n + (squad != null ? ", " + squad : "") + ")");
+        m.setLore(List.of(ChatColor.GRAY + "Blow it: " + n + " warriors" + (squad != null ? " from " + squad : ""), ChatColor.GRAY + "drop from the sky where you look"));
+        m.getPersistentDataContainer().set(HORN, org.bukkit.persistence.PersistentDataType.INTEGER, n);
+        if (squad != null) m.getPersistentDataContainer().set(HORN_SQ, org.bukkit.persistence.PersistentDataType.STRING, squad);
+        m.setEnchantmentGlintOverride(true); it.setItemMeta(m); return it;
     }
     @EventHandler public void onHorn(org.bukkit.event.player.PlayerInteractEvent e) {
         if (!e.getAction().isRightClick() || e.getItem() == null || !e.getItem().hasItemMeta()) return;
-        Integer n = e.getItem().getItemMeta().getPersistentDataContainer().get(HORN, org.bukkit.persistence.PersistentDataType.INTEGER);
-        if (n == null) return;
+        var pdc = e.getItem().getItemMeta().getPersistentDataContainer();
+        Integer n = pdc.get(HORN, org.bukkit.persistence.PersistentDataType.INTEGER); if (n == null) return;
+        String squad = pdc.get(HORN_SQ, org.bukkit.persistence.PersistentDataType.STRING);
         Player p = e.getPlayer(); if (!allowed(p)) return;
-        org.bukkit.util.RayTraceResult rt = p.getWorld().rayTraceBlocks(p.getEyeLocation(), p.getEyeLocation().getDirection(), 120);
-        Location spot = rt != null && rt.getHitBlock() != null ? rt.getHitPosition().toLocation(p.getWorld()).add(0, 1, 0) : p.getEyeLocation().add(p.getEyeLocation().getDirection().multiply(40));
-        List<Bot> mine = new ArrayList<>();
-        for (Bot b : bots.values()) if (b.p.isOnline() && !b.p.isDead() && b.p.getWorld().equals(p.getWorld()) && p.getName().equalsIgnoreCase(b.leader)) mine.add(b);
-        if (mine.isEmpty()) for (Bot b : bots.values()) if (b.p.isOnline() && !b.p.isDead() && b.p.getWorld().equals(p.getWorld())) mine.add(b);
-        mine.sort(Comparator.comparingDouble(b -> b.p.getLocation().distanceSquared(p.getLocation())));
-        int k = 0;
-        for (Bot b : mine) { if (k >= n) break; final int i = k++;
+        org.bukkit.util.RayTraceResult rt = p.getWorld().rayTraceBlocks(p.getEyeLocation(), p.getEyeLocation().getDirection(), 200);
+        if (rt == null || rt.getHitBlock() == null) return;
+        Location spot = rt.getHitBlock().getLocation().add(0.5, 1, 0.5);
+        List<Bot> pick = new ArrayList<>();
+        for (Bot b : bots.values()) {
+            if (!b.p.isOnline() || b.p.isDead() || !b.p.getWorld().equals(p.getWorld())) continue;
+            if (squad != null ? squad.equalsIgnoreCase(b.squad) : p.getName().equalsIgnoreCase(b.leader)) pick.add(b);
+        }
+        if (pick.isEmpty() && squad == null) for (Bot b : bots.values()) if (b.p.isOnline() && !b.p.isDead() && b.p.getWorld().equals(p.getWorld())) pick.add(b);
+        pick.sort(Comparator.comparingDouble(b -> b.p.getLocation().distanceSquared(p.getLocation())));
+        World w = p.getWorld();
+        w.playSound(spot, Sound.ENTITY_ENDER_DRAGON_GROWL, 2f, 1.4f);
+        for (int i = 0; i < Math.min(n, pick.size()); i++) { Bot b = pick.get(i); final int k = i;
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (!b.p.isOnline() || b.p.isDead()) return;
-                double ang = i * 2.4, r = Math.sqrt(i) * 1.3;
-                Location t = spot.clone().add(Math.cos(ang) * r, 0, Math.sin(ang) * r);
-                org.bukkit.util.Vector d = t.toVector().subtract(b.p.getEyeLocation().toVector());
-                double dist = Math.sqrt(d.getX() * d.getX() + d.getZ() * d.getZ());
-                Location look = b.p.getLocation(); look.setDirection(d); Nms.rotate(b.nms, look.getYaw(), Math.max(-60, look.getPitch() - (float) Math.min(35, dist * 0.45)));
-                b.p.swingMainHand();
-                org.bukkit.entity.EnderPearl pe = b.p.launchProjectile(org.bukkit.entity.EnderPearl.class);
-                double speed = Math.min(3.0, 0.9 + dist * 0.035);
-                org.bukkit.util.Vector v = new org.bukkit.util.Vector(d.getX() / dist, 0, d.getZ() / dist).multiply(speed);
-                double flight = dist / speed; v.setY((d.getY() / Math.max(1, flight)) + 0.03 * flight * 0.5 * 1.0);
-                pe.setVelocity(v);
-            }, i / 2);
+                double ang = k * 2.39996, r = Math.sqrt(k) * 1.4;
+                Location sky = spot.clone().add(Math.cos(ang) * r, 70 + (k % 5) * 3, Math.sin(ang) * r);
+                org.bukkit.entity.EnderPearl pe = w.spawn(sky, org.bukkit.entity.EnderPearl.class);
+                pe.setShooter(b.p); pe.setVelocity(new org.bukkit.util.Vector(0, -3.2, 0));
+                w.spawnParticle(Particle.PORTAL, sky, 30, 0.3, 0.3, 0.3, 0.2);
+            }, k / 3);
         }
-        p.sendMessage(ChatColor.LIGHT_PURPLE + "" + k + " warriors pearling!");
     }
     @EventHandler public void onQuit(PlayerQuitEvent e) {
         Bot b = bot(e.getPlayer().getName());
