@@ -30,7 +30,7 @@ final class Store {
         num("shield-raise-ticks", 5, 2, 40); num("bow-draw-ticks", 22, 5, 100); num("melee-range", 3.0, 2, 6); num("move-speed", 1.0, 0.1, 2.0);
         num("view-distance", 32, 5, 128); num("aim-speed", 30, 3, 90); num("drop-distance", 3, 1, 10); num("idle-radius", 10, 3, 50);
         num("shield-break-chance", 80, 0, 100); num("miss-chance", 8, 0, 100); num("mistake-chance", 5, 0, 100);
-        num("ranged-min-range", 6, 3, 20); num("ranged-optimal-range", 18, 10, 50); num("ranged-max-range", 40, 15, 100); num("max-mass-spawn", 50, 1, 10000); num("skill", 70, 1, 101); num("sleep-distance", 128, 0, 1000);
+        num("ranged-min-range", 6, 3, 20); num("ranged-optimal-range", 18, 10, 50); num("ranged-max-range", 40, 15, 100); num("max-mass-spawn", 100000, 1, 100000); num("skill", 70, 1, 101); num("sleep-distance", 128, 0, 1000);
         num("reaction-scale", 100, 0, 300); num("overshoot-chance", 25, 0, 100); num("air-swing-chance", 10, 0, 100); num("aim-smoothing", 45, 0, 90);
     }
     static void num(String k, double v, double lo, double hi) { DEFAULTS.put(k, v); RANGE.put(k, new double[]{lo, hi}); }
@@ -80,6 +80,7 @@ final class Store {
         // v2.2: bots from a mass-spawn were killing each other right away; bots no longer target other bots unless you turn it on
         if (s.getInt("config-version", 1) < 2) { set.put("target-bots", false); saveSettings(); }
         if (s.getInt("config-version", 1) < 3) { set.put("bot-leave-on-death", true); saveSettings(); }
+        if (s.getInt("config-version", 1) < 4) { set.put("max-mass-spawn", 100000); saveSettings(); }
         YamlConfiguration f = YamlConfiguration.loadConfiguration(new File(dir, "factions.yml"));
         factions.clear();
         for (String k : f.getKeys(false)) { Faction fa = new Faction(k); fa.members.addAll(f.getStringList(k + ".members")); for (String h : f.getStringList(k + ".hostile")) fa.hostile.add(h.toLowerCase()); factions.put(k.toLowerCase(), fa); }
@@ -95,7 +96,7 @@ final class Store {
             paths.put(k.toLowerCase(), p);
         }
     }
-    void saveSettings() { YamlConfiguration s = new YamlConfiguration(); s.set("config-version", 3); set.forEach(s::set); try { s.save(new File(dir, "settings.yml")); } catch (Exception ignored) {} }
+    void saveSettings() { YamlConfiguration s = new YamlConfiguration(); s.set("config-version", 4); set.forEach(s::set); try { s.save(new File(dir, "settings.yml")); } catch (Exception ignored) {} }
     void saveFactions() {
         YamlConfiguration f = new YamlConfiguration();
         for (Faction fa : factions.values()) { f.set(fa.name + ".members", new ArrayList<>(fa.members)); f.set(fa.name + ".hostile", new ArrayList<>(fa.hostile)); }

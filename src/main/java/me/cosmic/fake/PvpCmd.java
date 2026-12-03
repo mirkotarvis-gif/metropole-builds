@@ -85,15 +85,25 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                     p.getInventory().addItem(pl.pearlHorn(n, a.length > 2 ? a[2] : null));
                 }
                 case "squad", "make-squad" -> {
-                    if (!(s instanceof Player p) || a.length < 2) { s.sendMessage(R + "/pvpbot squad <name> [radius|all] [leader]"); return true; }
-                    String name = a[1]; boolean all = a.length > 2 && a[2].equalsIgnoreCase("all"); double rad = !all && a.length > 2 ? Double.parseDouble(a[2]) : 30;
+                    if (!(s instanceof Player p) || a.length < 2) { s.sendMessage(R + "/pvpbot squad <name> <count|all> [leader]  |  /pvpbot squad <name> tp"); return true; }
+                    String name = a[1];
+                    if (a.length > 2 && a[2].equalsIgnoreCase("tp")) {
+                        List<Bot> sq = new ArrayList<>(); for (Bot b : pl.bots.values()) if (name.equalsIgnoreCase(b.squad)) sq.add(b);
+                        Location L = p.getLocation(); double yaw = Math.toRadians(L.getYaw()); double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
+                        for (Bot b : sq) { Location t = L.clone().add((rx * b.offRight - fx * b.offBack) * b.spread, 0, (rz * b.offRight - fz * b.offBack) * b.spread);
+                            t.setY(p.getWorld().getHighestBlockYAt(t) + 1); if (Math.abs(t.getY() - L.getY()) > 6) t.setY(L.getY()); t.setYaw(L.getYaw()); b.p.teleport(t); b.home = t; }
+                        s.sendMessage(G + "" + sq.size() + " bots of " + W + name + G + " teleported to you"); return true;
+                    }
+                    boolean all = a.length < 3 || a[2].equalsIgnoreCase("all"); int count = all ? Integer.MAX_VALUE : Integer.parseInt(a[2]);
                     String leader = a.length > 3 ? a[3] : p.getName();
                     List<Bot> list = new ArrayList<>();
-                    for (Bot b : pl.bots.values()) if (b.p.getWorld().equals(p.getWorld()) && (all || b.p.getLocation().distance(p.getLocation()) <= rad)) list.add(b);
+                    for (Bot b : pl.bots.values()) if (b.p.getWorld().equals(p.getWorld()) && b.squad == null) list.add(b);
                     list.sort(Comparator.comparingDouble(b -> b.p.getLocation().distanceSquared(p.getLocation())));
-                    int cols = Math.max(1, (int) Math.ceil(Math.sqrt(list.size() * 1.5)));
-                    for (int i = 0; i < list.size(); i++) { Bot b = list.get(i); b.squad = name; b.leader = leader; b.offRight = (i % cols - (cols - 1) / 2.0) * 2; b.offBack = 3 + (i / cols) * 2; b.mode = null; }
-                    s.sendMessage(G + "" + list.size() + " bots are now " + W + name + G + ", leader " + W + leader);
+                    if (list.size() > count) list = new ArrayList<>(list.subList(0, count));
+                    int have = 0; for (Bot b : pl.bots.values()) if (name.equalsIgnoreCase(b.squad)) have++;
+                    int total = have + list.size(), cols = Math.max(1, (int) Math.ceil(Math.sqrt(total * 1.5)));
+                    for (int i = 0; i < list.size(); i++) { Bot b = list.get(i); int k = have + i; b.squad = name; b.leader = leader; b.offRight = (k % cols - (cols - 1) / 2.0) * 2; b.offBack = 3 + (k / cols) * 2; b.mode = null; }
+                    s.sendMessage(G + "Added " + list.size() + " bots to " + W + name + G + " (" + total + " total), leader " + W + leader);
                 }
                 case "squads" -> {
                     Map<String, Integer> cnt = new TreeMap<>(); Map<String, String> l = new HashMap<>();
