@@ -47,6 +47,15 @@ final class Bot {
     final double prefRange = -0.45 + Math.random() * 0.6, wobble = 0.6 + Math.random() * 0.8;
     double needNext = 0.95; long pauseUntil, diedAt = -1000;
     Style style = Style.random();
+    // ---- personality: every bot is a different "person"
+    final java.util.Random pr = new java.util.Random();
+    final double aimMul = 0.65 + pr.nextDouble() * 0.7, idleSpeed = 0.35 + pr.nextDouble() * 0.6, jumpHabit = pr.nextDouble() < 0.35 ? pr.nextDouble() * 0.04 : 0,
+        sneakHabit = pr.nextDouble() < 0.25 ? pr.nextDouble() * 0.02 : 0, lookHabit = 0.5 + pr.nextDouble() * 1.5, hesitate = pr.nextDouble() * 0.15, scrollHabit = pr.nextDouble() * 0.01;
+    final int skillOff = pr.nextInt(36) - 20, reactAdd = pr.nextInt(6) - 1;
+    final boolean sprintLover = pr.nextBoolean();
+    long hesitateUntil;
+    // ---- formation / squad
+    String squad; String leader; double offRight, offBack;
     boolean asleep; LivingEntity warCache; long warAt = -100;
     // ---- human feel
     final java.util.ArrayDeque<Location> hist = new java.util.ArrayDeque<>(); // where the target was over the last ticks (reaction lag)

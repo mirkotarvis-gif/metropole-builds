@@ -24,6 +24,8 @@ import java.util.function.Consumer;
 public final class CosmicBots extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
     final Map<String, Bot> bots = new LinkedHashMap<>();
     final Set<String> pending = new HashSet<>();
+    final Map<UUID, Object[]> lastHit = new HashMap<>();
+    UUID leaderHit(UUID p) { Object[] o = lastHit.get(p); return o == null || ticks - (long) o[1] > 200 ? null : (UUID) o[0]; }
     int thinkEvery = 1; boolean saveSoon; final Map<UUID, List<Bot>> squads = new HashMap<>();
     int spawnGen;
     Store store; Brain brain; PvpCmd pvp; SettingsGui gui;
@@ -328,6 +330,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
     public void onDamage(EntityDamageByEntityEvent e) {
         Entity src = e.getDamager();
         if (src instanceof Projectile pr) { ProjectileSource ps = pr.getShooter(); if (ps instanceof Entity en) src = en; }
+        if (src instanceof Player hp && e.getEntity() instanceof LivingEntity && bot(hp.getName()) == null) lastHit.put(hp.getUniqueId(), new Object[]{e.getEntity().getUniqueId(), ticks});
         if (!(e.getEntity() instanceof Player victim)) return;
         if (src instanceof Player att && !store.b("friendly-fire") && store.sameFaction(att.getName(), victim.getName()) && !att.equals(victim)) { e.setCancelled(true); return; }
         Bot b = bot(victim.getName());

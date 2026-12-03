@@ -12,6 +12,7 @@ import java.util.*;
 
 /** /pvpbot: spawn, remove, removeall, reload, list, inventory, mass-spawn, attack, stop-attack, faction, kit, path, settings */
 final class PvpCmd implements CommandExecutor, TabCompleter {
+    int squadCount = 0;
     final CosmicBots pl; final Store st;
     final List<org.bukkit.scheduler.BukkitTask> spawning = new ArrayList<>();
     PvpCmd(CosmicBots pl) { this.pl = pl; this.st = pl.store; }
@@ -51,6 +52,38 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                         }, 2L * i));
                     }
                     s.sendMessage(G + "Spawning " + n + " bots... " + D + "(/pvpbot stop-spawn to stop)");
+                }
+                case "formation", "army" -> {
+                    if (!(s instanceof Player p)) { s.sendMessage(R + "In game only"); return true; }
+                    if (a.length < 2 || !a[1].toLowerCase().matches("\\d+x\\d+")) { s.sendMessage(R + "/pvpbot formation <rows>x<cols> [spacing] [leader]"); return true; }
+                    String[] rc = a[1].toLowerCase().split("x"); int rows = Integer.parseInt(rc[0]), cols = Integer.parseInt(rc[1]);
+                    double sp = a.length > 2 ? Double.parseDouble(a[2]) : 2.0; String leader = a.length > 3 ? a[3] : p.getName();
+                    int n = rows * cols, max = st.i("max-mass-spawn");
+                    if (n > max) { s.sendMessage(R + "That's " + n + " bots, max is " + max + " (change with /pvpbot settings max-mass-spawn)"); return true; }
+                    String squad = "squad" + (++squadCount);
+                    Location L = p.getLocation(); double yaw = Math.toRadians(L.getYaw()); double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
+                    int[] ok = {0};
+                    for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
+                        final double right = (c - (cols - 1) / 2.0) * sp, back = 3 + r * sp; final int k = r * cols + c;
+                        Location at = L.clone().add(rx * right - fx * back, 0, rz * right - fz * back); at.setYaw(L.getYaw());
+                        spawning.add(Bukkit.getScheduler().runTaskLater(pl, () -> pl.spawn(pl.randomName(), at, GameMode.SURVIVAL, null, b -> {
+                            if (b == null) return; b.squad = squad; b.leader = leader; b.offRight = right; b.offBack = back; b.home = at; ok[0]++;
+                            if (ok[0] == n) s.sendMessage(G + squad + " ready: " + W + rows + "x" + cols + G + " behind " + W + leader);
+                        }), 2L * k));
+                    }
+                    s.sendMessage(G + "Spawning " + W + squad + G + " (" + n + " bots, " + rows + "x" + cols + "), leader " + W + leader + D + " | /pvpbot leader " + squad + " <name> to change");
+                }
+                case "leader" -> {
+                    if (a.length < 3) { s.sendMessage(R + "/pvpbot leader <squad|all> <player/bot|none>"); return true; }
+                    int n = 0; String L = a[2].equalsIgnoreCase("none") ? null : a[2];
+                    for (Bot b : pl.bots.values()) if (a[1].equalsIgnoreCase("all") || a[1].equalsIgnoreCase(b.squad)) { if (L != null && L.equalsIgnoreCase(b.name)) { b.leader = null; continue; } b.leader = L; n++; }
+                    s.sendMessage(G + "" + n + " bots now follow " + W + (L == null ? "nobody" : L));
+                }
+                case "squads" -> {
+                    Map<String, Integer> c = new TreeMap<>(); Map<String, String> l = new HashMap<>();
+                    for (Bot b : pl.bots.values()) if (b.squad != null) { c.merge(b.squad, 1, Integer::sum); l.put(b.squad, b.leader); }
+                    if (c.isEmpty()) s.sendMessage(D + "No squads. /pvpbot formation 6x9");
+                    c.forEach((k, v) -> s.sendMessage(G + k + W + " " + v + " bots" + D + " leader: " + l.get(k)));
                 }
                 case "stop-spawn", "stopspawn", "cancel-spawn" -> {
                     int n = 0; for (org.bukkit.scheduler.BukkitTask t : spawning) if (Bukkit.getScheduler().isQueued(t.getTaskId())) { t.cancel(); n++; }
@@ -381,7 +414,7 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
         if (a.length > 1 && a[0].equalsIgnoreCase("bot-management")) { if (a.length == 2) { out.addAll(List.of("list", "inventory", "mass-spawn", "stop-spawn", "attack", "stop-attack")); String l = a[1].toLowerCase(Locale.ROOT); out.removeIf(x -> !x.startsWith(l)); return out; } a = Arrays.copyOfRange(a, 1, a.length); }
         if (a.length > 1 && a[0].equalsIgnoreCase("kit")) { if (a.length == 2) { out.addAll(List.of("create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random")); String l = a[1].toLowerCase(Locale.ROOT); out.removeIf(x -> !x.startsWith(l)); return out; } a = Arrays.copyOfRange(a, 1, a.length); }
         String a0 = a[0].toLowerCase(Locale.ROOT);
-        if (a.length == 1) out.addAll(List.of("bot-management", "kit", "spawn", "remove", "removeall", "reload", "list", "inventory", "gui", "war", "style", "graveyard", "mass-spawn", "stop-spawn", "attack", "stop-attack", "target", "difficulty", "faction", "create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random", "path", "settings"));
+        if (a.length == 1) out.addAll(List.of("bot-management", "kit", "spawn", "remove", "removeall", "reload", "list", "inventory", "gui", "war", "style", "graveyard", "mass-spawn", "formation", "leader", "squads", "stop-spawn", "attack", "stop-attack", "target", "difficulty", "faction", "create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random", "path", "settings"));
         else if (a.length == 2) switch (a0) {
             case "remove", "inventory", "attack", "stop-attack" -> out.addAll(bots);
             case "faction" -> out.addAll(List.of("list", "create", "delete", "info", "add", "remove", "add-near", "add-all", "hostile", "attack", "give", "tp", "path", "kit"));

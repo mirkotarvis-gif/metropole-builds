@@ -28,13 +28,13 @@ final class Brain {
 
     // =================================================================== skill
     /** 0.01 - 1.0 : how good this bot is (per bot, else the global 'skill' setting) */
-    double skill(Bot b) { int s = b.skill > 0 ? b.skill : st.i("skill"); return Math.max(1, Math.min(100, s)) / 100.0; }
+    double skill(Bot b) { int s = (b.skill > 0 ? b.skill : st.i("skill")) + (st.b("personalities") ? b.skillOff : 0); return Math.max(1, Math.min(100, s)) / 100.0; }
     /** difficulty 'marlowww' (101): combat grandmaster, no misses, no delay, every trick */
     boolean god(Bot b) { return (b.skill > 0 ? b.skill : st.i("skill")) >= 101; }
     boolean roll(double pct) { return rnd.nextDouble() * 100 < pct; }
     /** reaction delay in ticks: 0 for HT1, ~8 for a beginner */
-    int react(Bot b) { return god(b) ? 0 : (int) Math.round((1 - skill(b)) * 8); }
-    double aimStep(Bot b) { return god(b) ? 120 : st.d("aim-speed") * (0.3 + 0.9 * skill(b)); }
+    int react(Bot b) { return god(b) ? 0 : Math.max(0, (int) Math.round((1 - skill(b)) * 8) + (st.b("personalities") ? b.reactAdd : 0)); }
+    double aimStep(Bot b) { return god(b) ? 120 : st.d("aim-speed") * (0.3 + 0.9 * skill(b)) * (st.b("personalities") ? b.aimMul : 1); }
 
     // =================================================================== main tick
     void tick(Bot b, long now) {
@@ -56,6 +56,10 @@ final class Brain {
                 return;
             }
         }
+        if (t == null && b.leader != null) t = leaderTarget(b);
+        if (t != null && st.b("personalities") && b.lastFoe == null && b.hesitate > 0 && b.hesitateUntil == 0) b.hesitateUntil = now + (long) (b.hesitate * 60);
+        if (t != null && now < b.hesitateUntil) { aim(b, t, now); return; }
+        if (t == null) b.hesitateUntil = 0;
         if (t != null) {
             if (b.lastFoe == null || !b.lastFoe.getUniqueId().equals(t.getUniqueId())) b.fightStart = now;
             b.lastFoe = t; b.lastFoeAt = now; b.killSpot = null; if (p.isSneaking()) p.setSneaking(false);
@@ -66,6 +70,7 @@ final class Brain {
             b.lastFoe = null; b.fightStart = 0;
         }
         if (afterKill(b, now)) return;
+        if (b.leader != null && formation(b, now)) return;
         if (st.b("look-around") && b.path == null) lookAround(b, now);
         if (b.blocking) { Nms.stopUsing(b.nms); b.blocking = false; b.antiMace = false; }
         if (b.path != null) { walkPath(b, now); return; }
@@ -782,10 +787,39 @@ final class Brain {
             double r = st.d("idle-radius"), a = rnd.nextDouble() * Math.PI * 2, rr = rnd.nextDouble() * r;
             b.idleGoal = b.home.clone().add(Math.cos(a) * rr, 0, Math.sin(a) * rr); b.nextIdle = now + 200;
         }
-        face(b, b.idleGoal.clone().add(0, 1.6, 0), st.d("aim-speed"));
-        b.forward = 0.6f; b.p.setSprinting(false); unstick(b);
+        face(b, b.idleGoal.clone().add(0, 1.6, 0), st.d("aim-speed") * (st.b("personalities") ? b.lookHabit : 1));
+        b.forward = st.b("personalities") ? (float) b.idleSpeed : 0.6f; b.p.setSprinting(st.b("personalities") && b.sprintLover && b.forward > 0.7f); unstick(b);
+        habits(b);
     }
 
+    /** little human habits: random jumps, crouch taps, hotbar scrolling */
+    void habits(Bot b) {
+        if (!st.b("personalities")) return;
+        if (b.jumpHabit > 0 && rnd.nextDouble() < b.jumpHabit && Nms.onGround(b.nms)) b.jump = true;
+        if (b.sneakHabit > 0 && rnd.nextDouble() < b.sneakHabit) b.p.setSneaking(!b.p.isSneaking()); else if (b.p.isSneaking() && rnd.nextInt(6) == 0) b.p.setSneaking(false);
+        if (rnd.nextDouble() < b.scrollHabit) b.p.getInventory().setHeldItemSlot(rnd.nextInt(9));
+    }
+    // =================================================================== formation / leader
+    Entity leaderEnt(Bot b) { Player lp = pl.findPlayer(b.leader); return lp != null && lp != b.p && lp.isOnline() && !lp.isDead() ? lp : null; }
+    LivingEntity leaderTarget(Bot b) {
+        Entity le = leaderEnt(b); if (le == null) return null;
+        Bot lb = pl.bot(le.getName());
+        java.util.UUID id = lb != null ? lb.curTarget : pl.leaderHit(le.getUniqueId());
+        if (id == null) return null; Entity e = Bukkit.getEntity(id);
+        return e instanceof LivingEntity l && valid(b, l, 160, true) ? l : null;
+    }
+    /** keep our slot in the formation around the leader. returns true while moving into place */
+    boolean formation(Bot b, long now) {
+        Entity le = leaderEnt(b); if (le == null || !le.getWorld().equals(b.p.getWorld())) return false;
+        Location L = le.getLocation(); double yaw = Math.toRadians(L.getYaw());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;            // forward + right vectors
+        Location slot = L.clone().add(rx * b.offRight - fx * b.offBack, 0, rz * b.offRight - fz * b.offBack);
+        double d = flat(b.p.getLocation(), slot);
+        if (d < 0.6) { face(b, b.p.getEyeLocation().clone().add(fx * 5, 0, fz * 5), aimStep(b) * 0.5); habits(b); return true; }
+        face(b, slot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1;
+        if (d > 4) run(b, d > 10, now); else { b.p.setSprinting(false); unstick(b); }
+        return true;
+    }
     // =================================================================== movement helpers
     void run(Bot b, boolean far, long now) {
         b.p.setSprinting(true);
