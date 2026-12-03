@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 public final class CosmicBots extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
     final Map<String, Bot> bots = new LinkedHashMap<>();
     final Set<String> pending = new HashSet<>();
-    final Map<UUID, Object[]> lastHit = new HashMap<>();
+    Object voice; final Map<UUID, Object[]> lastHit = new HashMap<>();
     UUID leaderHit(UUID p) { Object[] o = lastHit.get(p); return o == null || ticks - (long) o[1] > 200 ? null : (UUID) o[0]; }
     int thinkEvery = 1; boolean saveSoon; final Map<UUID, List<Bot>> squads = new HashMap<>();
     int spawnGen;
@@ -45,6 +45,10 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         getCommand("pvpbot").setExecutor(pvp); getCommand("pvpbot").setTabCompleter(pvp);
         Bukkit.getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskLater(this, this::restore, 60L);
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (Bukkit.getPluginManager().getPlugin("voicechat") == null) { getLogger().info("Simple Voice Chat not found: voice orders off (chat orders still work)."); return; }
+            try { if (!Voice.start(this)) getLogger().warning("Couldn't hook into Simple Voice Chat."); } catch (Throwable t) { getLogger().warning("Voice orders off: " + t); }
+        }, 40L);
         getLogger().info("CosmicBots 2.5 ready: /player and /pvpbot");
     }
     @Override public void onDisable() { saveBotsNow(); for (Bot b : new ArrayList<>(bots.values())) Nms.remove(b.nms, "Server stopping"); bots.clear(); }
@@ -359,18 +363,37 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         }, 20L);
     }
     // ================================================================ leader orders in chat (hidden)
-    @EventHandler(priority = EventPriority.LOWEST) public void onOrder(org.bukkit.event.player.AsyncPlayerChatEvent e) {
-        Player p = e.getPlayer(); String msg = e.getMessage().trim().toLowerCase(Locale.ROOT).replaceAll("[!?.]", "");
-        String[] w = msg.split("\\s+"); if (w.length == 0) return;
-        java.util.Set<String> words = java.util.Set.of("attack", "charge", "destroy", "retreat", "fall", "follow", "form", "regroup", "stop", "hold", "scatter", "guard", "defend", "protect", "spread", "tighten", "pearl", "jump", "kill", "back");
-        if (!words.contains(w[0])) return;
-        boolean leads = false; for (Bot b : bots.values()) if (p.getName().equalsIgnoreCase(b.leader)) { leads = true; break; }
-        if (!leads) return;
-        e.setCancelled(true);
-        Bukkit.getScheduler().runTask(this, () -> order(p, w));
+    static final Set<String> ORDERS = Set.of("attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "regroup", "stop", "hold", "scatter", "guard", "defend", "protect", "spread", "tighten", "pearl");
+    static final Map<String, String> NUM = Map.of("one", "1", "two", "2", "three", "3", "four", "4", "five", "5", "six", "6", "seven", "7", "eight", "8", "nine", "9", "ten", "10");
+    boolean isLeader(UUID id) { Player p = Bukkit.getPlayer(id); if (p == null) return false; for (Bot b : bots.values()) if (p.getName().equalsIgnoreCase(b.leader)) return true; return false; }
+    /** "squad one destroy", "squad1 attack cinder crest", "retreat". returns false if no order word */
+    boolean spoken(Player p, String text) {
+        String[] w = text.toLowerCase(Locale.ROOT).replaceAll("[!?.,]", " ").trim().split("\\s+");
+        String squad = null; int i = 0;
+        if (w.length > 1 && w[0].equals("squad")) { squad = "squad" + NUM.getOrDefault(w[1], w[1]); i = 2; }
+        else if (w.length > 0 && w[0].matches("squad\\d+")) { squad = w[0]; i = 1; }
+        else {   // a named squad said first ("cinder crest destroy")
+            Set<String> names = new HashSet<>(); for (Bot b : bots.values()) if (b.squad != null) names.add(b.squad.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""));
+            StringBuilder acc = new StringBuilder();
+            for (int k = 0; k < w.length - 1; k++) { acc.append(w[k]); if (names.contains(acc.toString())) { squad = acc.toString(); i = k + 1; break; } }
+        }
+        while (i < w.length && !ORDERS.contains(w[i])) i++;
+        if (i >= w.length) return false;
+        order(p, Arrays.copyOfRange(w, i, w.length), squad);
+        return true;
     }
-    void order(Player p, String[] w) {
-        List<Bot> mine = new ArrayList<>(); for (Bot b : bots.values()) if (p.getName().equalsIgnoreCase(b.leader) && b.p.isOnline()) mine.add(b);
+    @EventHandler(priority = EventPriority.LOWEST) public void onOrder(io.papermc.paper.event.player.AsyncChatEvent e) {
+        Player p = e.getPlayer(); if (!isLeader(p.getUniqueId())) return;
+        String text = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(e.originalMessage());
+        String low = text.toLowerCase(Locale.ROOT).replaceAll("[!?.,]", " ").trim(); String[] w = low.split("\\s+");
+        boolean any = false; for (String x : w) if (ORDERS.contains(x)) { any = true; break; }
+        if (!any) return;
+        e.setCancelled(true);
+        Bukkit.getScheduler().runTask(this, () -> spoken(p, text));
+    }
+    void order(Player p, String[] w, String squad) {
+        List<Bot> mine = new ArrayList<>(); for (Bot b : bots.values()) if (p.getName().equalsIgnoreCase(b.leader) && b.p.isOnline() && (squad == null || b.squad != null && b.squad.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "").equals(squad.replaceAll("[^a-z0-9]", "")))) mine.add(b);
+        if (mine.isEmpty()) { p.sendActionBar(ChatColor.RED + "No bots follow you" + (squad != null ? " in " + squad : "")); return; }
         String rest = w.length > 1 ? String.join("", Arrays.copyOfRange(w, 1, w.length)) : "";
         org.bukkit.util.RayTraceResult rt = p.getWorld().rayTraceBlocks(p.getEyeLocation(), p.getEyeLocation().getDirection(), 120);
         Location look = rt != null && rt.getHitBlock() != null ? rt.getHitBlock().getLocation().add(0.5, 1, 0.5) : null;
@@ -383,7 +406,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                         for (Bot o : bots.values()) if (o.squad != null && o.squad.replace(" ", "").equalsIgnoreCase(rest)) b.targets.add(o.name);
                         Store.Faction f = null; for (String k : store.factions.keySet()) if (k.replace(" ", "").equalsIgnoreCase(rest)) f = store.factions.get(k);
                         if (f != null) for (String m : f.members) b.targets.add(m);
-                        if (b.targets.isEmpty()) { Player o = findPlayer(w[1]); if (o != null) b.targets.add(o.getName()); }
+                        if (b.targets.isEmpty()) { Player o = findPlayer(w[1]); if (o == null) o = findPlayer(rest); if (o != null) b.targets.add(o.getName()); }
                     } else {
                         Entity hit = null; double bd = 1e9;
                         for (Entity en : p.getNearbyEntities(60, 30, 60)) { if (!(en instanceof LivingEntity) || en == p || bot(en.getName()) != null && p.getName().equalsIgnoreCase(bot(en.getName()).leader)) continue;
@@ -402,6 +425,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 case "tighten" -> b.spread = Math.max(0.5, b.spread / 1.5);
             }
         }
+        p.sendActionBar(ChatColor.GOLD + w[0].toUpperCase(Locale.ROOT) + ChatColor.GRAY + " → " + mine.size() + " bots" + (squad != null ? " (" + squad + ")" : ""));
         if (w[0].equals("pearl") && look != null) {
             ItemStack fake = pearlHorn(mine.size(), null); org.bukkit.event.player.PlayerInteractEvent ev = new org.bukkit.event.player.PlayerInteractEvent(p, org.bukkit.event.block.Action.RIGHT_CLICK_AIR, fake, null, org.bukkit.block.BlockFace.UP);
             onHorn(ev);

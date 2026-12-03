@@ -1,7 +1,8 @@
 name: CosmicBots
-version: 2.10.2
+version: 2.11.0
 main: me.cosmic.fake.CosmicBots
 api-version: '1.21'
+softdepend: [voicechat]
 description: Carpet-style fake players + PvP bots (factions, kits, paths, settings) for Paper
 commands:
   player:
