@@ -79,6 +79,11 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                     for (Bot b : pl.bots.values()) if (a[1].equalsIgnoreCase("all") || a[1].equalsIgnoreCase(b.squad)) { if (L != null && L.equalsIgnoreCase(b.name)) { b.leader = null; continue; } b.leader = L; n++; }
                     s.sendMessage(G + "" + n + " bots now follow " + W + (L == null ? "nobody" : L));
                 }
+                case "pearlhorn", "pearl-horn" -> {
+                    if (!(s instanceof Player p)) { s.sendMessage(R + "In game only"); return true; }
+                    int n = a.length > 1 ? Integer.parseInt(a[1]) : 10;
+                    p.getInventory().addItem(pl.pearlHorn(n)); s.sendMessage(G + "Pearl Horn (" + n + ") given");
+                }
                 case "squads" -> {
                     Map<String, Integer> cnt = new TreeMap<>(); Map<String, String> l = new HashMap<>();
                     for (Bot b : pl.bots.values()) if (b.squad != null) { cnt.merge(b.squad, 1, Integer::sum); l.put(b.squad, b.leader); }
@@ -414,7 +419,7 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
         if (a.length > 1 && a[0].equalsIgnoreCase("bot-management")) { if (a.length == 2) { out.addAll(List.of("list", "inventory", "mass-spawn", "stop-spawn", "attack", "stop-attack")); String l = a[1].toLowerCase(Locale.ROOT); out.removeIf(x -> !x.startsWith(l)); return out; } a = Arrays.copyOfRange(a, 1, a.length); }
         if (a.length > 1 && a[0].equalsIgnoreCase("kit")) { if (a.length == 2) { out.addAll(List.of("create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random")); String l = a[1].toLowerCase(Locale.ROOT); out.removeIf(x -> !x.startsWith(l)); return out; } a = Arrays.copyOfRange(a, 1, a.length); }
         String a0 = a[0].toLowerCase(Locale.ROOT);
-        if (a.length == 1) out.addAll(List.of("bot-management", "kit", "spawn", "remove", "removeall", "reload", "list", "inventory", "gui", "war", "style", "graveyard", "mass-spawn", "formation", "leader", "squads", "stop-spawn", "attack", "stop-attack", "target", "difficulty", "faction", "create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random", "path", "settings"));
+        if (a.length == 1) out.addAll(List.of("bot-management", "kit", "spawn", "remove", "removeall", "reload", "list", "inventory", "gui", "war", "style", "graveyard", "mass-spawn", "formation", "leader", "squads", "pearlhorn", "stop-spawn", "attack", "stop-attack", "target", "difficulty", "faction", "create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random", "path", "settings"));
         else if (a.length == 2) switch (a0) {
             case "remove", "inventory", "attack", "stop-attack" -> out.addAll(bots);
             case "faction" -> out.addAll(List.of("list", "create", "delete", "info", "add", "remove", "add-near", "add-all", "hostile", "attack", "give", "tp", "path", "kit"));
