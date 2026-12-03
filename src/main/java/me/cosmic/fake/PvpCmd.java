@@ -63,8 +63,8 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                     String squad = "squad" + (++squadCount);
                     Location L = p.getLocation(); double yaw = Math.toRadians(L.getYaw()); double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
                     int[] ok = {0};
-                    for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
-                        final double right = (c - (cols - 1) / 2.0) * sp, back = 3 + r * sp; final int k = r * cols + c;
+                    for (int r = 0; r < rows; r++) for (int cc = 0; cc < cols; cc++) {
+                        final double right = (cc - (cols - 1) / 2.0) * sp, back = 3 + r * sp; final int k = r * cols + cc;
                         Location at = L.clone().add(rx * right - fx * back, 0, rz * right - fz * back); at.setYaw(L.getYaw());
                         spawning.add(Bukkit.getScheduler().runTaskLater(pl, () -> pl.spawn(pl.randomName(), at, GameMode.SURVIVAL, null, b -> {
                             if (b == null) return; b.squad = squad; b.leader = leader; b.offRight = right; b.offBack = back; b.home = at; ok[0]++;
@@ -80,10 +80,10 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                     s.sendMessage(G + "" + n + " bots now follow " + W + (L == null ? "nobody" : L));
                 }
                 case "squads" -> {
-                    Map<String, Integer> c = new TreeMap<>(); Map<String, String> l = new HashMap<>();
-                    for (Bot b : pl.bots.values()) if (b.squad != null) { c.merge(b.squad, 1, Integer::sum); l.put(b.squad, b.leader); }
-                    if (c.isEmpty()) s.sendMessage(D + "No squads. /pvpbot formation 6x9");
-                    c.forEach((k, v) -> s.sendMessage(G + k + W + " " + v + " bots" + D + " leader: " + l.get(k)));
+                    Map<String, Integer> cnt = new TreeMap<>(); Map<String, String> l = new HashMap<>();
+                    for (Bot b : pl.bots.values()) if (b.squad != null) { cnt.merge(b.squad, 1, Integer::sum); l.put(b.squad, b.leader); }
+                    if (cnt.isEmpty()) s.sendMessage(D + "No squads. /pvpbot formation 6x9");
+                    cnt.forEach((k, v) -> s.sendMessage(G + k + W + " " + v + " bots" + D + " leader: " + l.get(k)));
                 }
                 case "stop-spawn", "stopspawn", "cancel-spawn" -> {
                     int n = 0; for (org.bukkit.scheduler.BukkitTask t : spawning) if (Bukkit.getScheduler().isQueued(t.getTaskId())) { t.cancel(); n++; }
