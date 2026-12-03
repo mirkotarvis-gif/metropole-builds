@@ -56,6 +56,7 @@ final class Bot {
     long hesitateUntil;
     // ---- formation / squad
     String squad; String leader; double offRight, offBack;
+    double bestD = 1e9; long progAt, escapeAt; int escapeTry;
     boolean asleep; LivingEntity warCache; long warAt = -100;
     // ---- human feel
     final java.util.ArrayDeque<Location> hist = new java.util.ArrayDeque<>(); // where the target was over the last ticks (reaction lag)

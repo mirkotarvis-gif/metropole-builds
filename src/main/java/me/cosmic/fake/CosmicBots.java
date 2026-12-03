@@ -362,11 +362,9 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
     final NamespacedKey HORN = new NamespacedKey(this, "pearl_horn"), HORN_SQ = new NamespacedKey(this, "pearl_horn_squad");
     ItemStack pearlHorn(int n, String squad) {
         ItemStack it = new ItemStack(Material.GOAT_HORN); org.bukkit.inventory.meta.ItemMeta m = it.getItemMeta();
-        m.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Pearl Horn " + ChatColor.LIGHT_PURPLE + "(" + n + (squad != null ? ", " + squad : "") + ")");
-        m.setLore(List.of(ChatColor.GRAY + "Blow it: " + n + " warriors" + (squad != null ? " from " + squad : ""), ChatColor.GRAY + "drop from the sky where you look"));
         m.getPersistentDataContainer().set(HORN, org.bukkit.persistence.PersistentDataType.INTEGER, n);
         if (squad != null) m.getPersistentDataContainer().set(HORN_SQ, org.bukkit.persistence.PersistentDataType.STRING, squad);
-        m.setEnchantmentGlintOverride(true); it.setItemMeta(m); return it;
+        it.setItemMeta(m); return it;
     }
     @EventHandler public void onHorn(org.bukkit.event.player.PlayerInteractEvent e) {
         if (!e.getAction().isRightClick() || e.getItem() == null || !e.getItem().hasItemMeta()) return;

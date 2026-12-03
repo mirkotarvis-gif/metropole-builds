@@ -815,11 +815,55 @@ final class Brain {
         double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;            // forward + right vectors
         Location slot = L.clone().add(rx * b.offRight - fx * b.offBack, 0, rz * b.offRight - fz * b.offBack);
         double d = flat(b.p.getLocation(), slot);
+        if (escape(b, slot, d, now)) { escapeStep(b, slot); return true; }
         if (d < 0.6) { face(b, b.p.getEyeLocation().clone().add(fx * 5, 0, fz * 5), aimStep(b) * 0.5); habits(b); return true; }
         face(b, slot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1;
         if (d > 4) run(b, d > 10, now); else { b.p.setSprinting(false); unstick(b); }
         return true;
     }
+    /** stuck in a hole or a cave: pearl, wind charge, pillar or mine out */
+    boolean escape(Bot b, Location goal, double d, long now) {
+        Player p = b.p; double dy = goal.getY() - p.getLocation().getY();
+        if (d + Math.abs(dy) < b.bestD - 1) { b.bestD = d + Math.abs(dy); b.progAt = now; }
+        if (d < 2 && Math.abs(dy) < 2) { b.bestD = 1e9; b.progAt = now; return false; }
+        if (now - b.progAt < 40) return false;
+        if (now < b.escapeAt) return b.escapeTry == 2 || b.escapeTry == 3;
+        b.escapeTry = (b.escapeTry + 1 + rnd.nextInt(3)) % 4; b.escapeAt = now + (b.escapeTry >= 2 ? 60 : 30);
+        World w = p.getWorld(); Location l = p.getLocation();
+        switch (b.escapeTry) {
+            case 0 -> { // pearl toward the goal
+                org.bukkit.util.Vector v = goal.toVector().subtract(p.getEyeLocation().toVector()); double h = Math.hypot(v.getX(), v.getZ());
+                Location look = l.clone(); look.setDirection(v); Nms.rotate(b.nms, look.getYaw(), -35);
+                org.bukkit.entity.EnderPearl pe = p.launchProjectile(org.bukkit.entity.EnderPearl.class);
+                double sp = Math.min(2.6, 0.8 + h * 0.04); pe.setVelocity(new org.bukkit.util.Vector(v.getX() / Math.max(1, h) * sp, 0.9 + Math.max(0, dy) * 0.05, v.getZ() / Math.max(1, h) * sp)); p.swingMainHand();
+            }
+            case 1 -> { // wind charge jump
+                Nms.rotate(b.nms, l.getYaw(), 90); p.swingMainHand();
+                w.playSound(l, Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1f, 1f); w.spawnParticle(Particle.GUST_EMITTER_SMALL, l, 1);
+                org.bukkit.util.Vector to = goal.toVector().subtract(l.toVector()).setY(0); if (to.lengthSquared() > 0) to.normalize().multiply(0.6);
+                p.setVelocity(to.setY(1.35));
+            }
+            default -> {}
+        }
+        return b.escapeTry == 2 || b.escapeTry == 3;
+    }
+    /** pillar up (2) or mine forward/up (3) while an escape is running */
+    void escapeStep(Bot b, Location goal) {
+        Player p = b.p; Location l = p.getLocation();
+        if (b.escapeTry == 2) {
+            Nms.rotate(b.nms, l.getYaw(), 90);
+            if (Nms.onGround(b.nms)) b.jump = true;
+            else if (p.getVelocity().getY() < 0.1) { Block under = l.clone().add(0, -1, 0).getBlock(); if (under.isPassable() && !l.getBlock().getRelative(0, 2, 0).getType().isSolid()) { under.setType(Material.COBBLESTONE); p.swingMainHand(); } }
+        } else if (b.escapeTry == 3) {
+            org.bukkit.util.Vector to = goal.toVector().subtract(l.toVector()); boolean up = to.getY() > 1.5;
+            Location look = l.clone(); look.setDirection(to); Nms.rotate(b.nms, look.getYaw(), up ? -60 : 0);
+            Block feet = l.getBlock(); org.bukkit.block.BlockFace f = yawFace(look.getYaw());
+            for (Block x : new Block[]{feet.getRelative(f), feet.getRelative(f).getRelative(0, 1, 0), up ? feet.getRelative(0, 2, 0) : null, up ? feet.getRelative(f).getRelative(0, 2, 0) : null})
+                if (x != null && x.getType().isSolid() && x.getType().getHardness() >= 0 && x.getType() != Material.BEDROCK) { x.breakNaturally(); p.swingMainHand(); break; }
+            b.forward = 1; if (up && Nms.onGround(b.nms)) b.jump = true;
+        }
+    }
+    org.bukkit.block.BlockFace yawFace(float yaw) { int i = Math.floorMod(Math.round(yaw / 90f), 4); return new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.WEST, org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.EAST}[i]; }
     // =================================================================== movement helpers
     void run(Bot b, boolean far, long now) {
         b.p.setSprinting(true);
