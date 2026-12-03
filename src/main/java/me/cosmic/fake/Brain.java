@@ -917,8 +917,8 @@ final class Brain {
             case 1 -> { // wind charge jump
                 Nms.rotate(b.nms, l.getYaw(), 90); p.swingMainHand();
                 w.playSound(l, Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1f, 1f); w.spawnParticle(Particle.GUST_EMITTER_SMALL, l, 1);
-                org.bukkit.util.Vector to = goal.toVector().subtract(l.toVector()).setY(0); if (to.lengthSquared() > 0) to.normalize().multiply(0.6);
-                p.setVelocity(to.setY(1.35));
+                org.bukkit.util.Vector tw = goal.toVector().subtract(l.toVector()).setY(0); if (tw.lengthSquared() > 0) tw.normalize().multiply(0.6);
+                p.setVelocity(tw.setY(1.35));
             }
             default -> {}
         }
