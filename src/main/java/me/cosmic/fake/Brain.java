@@ -186,7 +186,7 @@ final class Brain {
         track(b, t);
         double hp = p.getHealth(), max = maxHp(p);
         if (antiMace(b, t, now)) return;
-        if (st.b("personalities") && b.brave < 0.3 && now - b.fightStart < 50 && d > 3.2 && d < 8 && squad(b, t).size() < 2) {
+        if (st.b("personalities") && !b.rage && b.brave < 0.3 && now - b.fightStart < 50 && d > 3.2 && d < 8 && squad(b, t).size() < 2) {
             aim(b, t, now); b.forward = d < 5 ? -0.4f : 0; b.strafe = 0.8f * b.strafeDir; if (rnd.nextInt(20) == 0) b.strafeDir = -b.strafeDir; return;   // waits for a teammate to go in first
         }
         if (placeStep(b, now)) { approach(b, t, d, st.d("melee-range"), now); return; }
@@ -199,7 +199,7 @@ final class Brain {
         // ender pearl to close the gap
         if (st.b("pearls") && d > 14 && d < 45 && now - b.lastPearl > 80 && skill(b) >= 0.4 && has(inv, Material.ENDER_PEARL) && !p.hasCooldown(Material.ENDER_PEARL)) { pearl(b, t, now); return; }
         // retreat when low
-        if (st.b("retreat") && hp < max * (st.b("personalities") ? b.hpBail : b.style.retreatHp * 1.2) && d < 10) {
+        if (st.b("retreat") && !b.rage && hp < max * (st.b("personalities") ? b.hpBail : b.style.retreatHp * 1.2) && d < 10) {
             if (st.b("cobwebs") && d < 3.5) cobweb(b, t, now);
             Vector away = p.getLocation().toVector().subtract(t.getLocation().toVector()).setY(0);
             if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
@@ -855,6 +855,32 @@ final class Brain {
                 if (p.getHealth() < maxHp(p) * 0.5 && b.eatTicks == 0) upkeep(b, now);
                 return true;
             }
+            case "goto" -> {
+                Location g = b.modeSpot.clone().add((b.offRight) * b.spread, 0, (b.offBack) * b.spread); double d = flat(p.getLocation(), g);
+                if (escape(b, g, d, now)) { escapeStep(b, g); return true; }
+                if (d > 1.2) { face(b, g.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1; if (d > 6 && !b.walkOnly) run(b, true, now); else unstick(b); return true; }
+                return false;   // arrived: fight anyone who comes close, otherwise stand there
+            }
+            case "heal" -> {
+                if (b.eatTicks > 0) return false;
+                int g = slotOf(p.getInventory(), s -> s.getType() == Material.ENCHANTED_GOLDEN_APPLE || s.getType() == Material.GOLDEN_APPLE || s.getType().isEdible());
+                if (g >= 0 && !p.hasCooldown(p.getInventory().getItem(g).getType())) { toHand(p, g); Nms.startUsing(b.nms, false); b.eatTicks = 34; b.lastGap = now; }
+                b.mode = null; return false;
+            }
+            case "jump" -> { if (Nms.onGround(b.nms) && rnd.nextInt(3) == 0) b.jump = true; return false; }
+            case "look" -> { face(b, b.modeSpot, aimStep(b)); return true; }
+            case "dance" -> { Nms.rotate(b.nms, (float) ((now * 25 + b.name.hashCode()) % 360), 0); if (now % 4 == 0) p.setSneaking(!p.isSneaking()); if (Nms.onGround(b.nms) && rnd.nextInt(8) == 0) b.jump = true; if (now >= b.modeUntil - 1) p.setSneaking(false); return true; }
+            case "cheer" -> { if (le != null) face(b, le.getLocation().add(0, 1.6, 0), aimStep(b)); if (Nms.onGround(b.nms)) b.jump = true; if (rnd.nextInt(6) == 0) p.swingMainHand(); return true; }
+            case "line" -> {
+                if (le == null) return false; LivingEntity t = target(b, now); if (t != null && dist(p, t) < 6) return false;
+                Location L = le.getLocation(); double yaw = Math.toRadians(L.getYaw()); double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+                double off = (b.lineIdx - (b.lineN - 1) / 2.0) * 1.1, row = 3 + (b.lineIdx / 40) * 1.5; off = ((b.lineIdx % 40) - (Math.min(40, b.lineN) - 1) / 2.0) * 1.1;
+                Location g = L.clone().add(fx * row - fz * off, 0, fz * row + fx * off); double d = flat(p.getLocation(), g);
+                if (escape(b, g, d, now)) { escapeStep(b, g); return true; }
+                if (d > 0.7) { face(b, g.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1; if (d > 6) run(b, true, now); else unstick(b); }
+                else face(b, p.getEyeLocation().add(fx * 10, 0, fz * 10), aimStep(b));
+                return true;
+            }
             case "hold" -> { if (b.modeSpot == null) b.modeSpot = p.getLocation(); double d = flat(p.getLocation(), b.modeSpot); if (d > 1) { face(b, b.modeSpot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1; unstick(b); } return false; }
             case "scatter" -> {
                 if (b.modeSpot == null) { double a = rnd.nextDouble() * Math.PI * 2; b.modeSpot = p.getLocation().add(Math.cos(a) * 30, 0, Math.sin(a) * 30); }
@@ -950,6 +976,7 @@ final class Brain {
     org.bukkit.block.BlockFace yawFace(float yaw) { int i = Math.floorMod(Math.round(yaw / 90f), 4); return new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.WEST, org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.EAST}[i]; }
     // =================================================================== movement helpers
     void run(Bot b, boolean far, long now) {
+        if (b.walkOnly) { b.p.setSprinting(false); unstick(b); return; }
         b.p.setSprinting(true);
         if (st.b("bhop") && far && Nms.onGround(b.nms)) b.jump = true;
         unstick(b);

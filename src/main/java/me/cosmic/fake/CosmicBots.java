@@ -365,7 +365,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         }, 20L);
     }
     // ================================================================ leader orders in chat (hidden)
-    static final Set<String> ORDERS = Set.of("attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "regroup", "stop", "hold", "scatter", "guard", "defend", "protect", "spread", "tighten", "pearl");
+    static final Set<String> ORDERS = Set.of("attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "regroup", "stop", "hold", "scatter", "guard", "defend", "protect", "spread", "tighten", "pearl", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage");
     static final Map<String, String> NUM = Map.of("one", "1", "two", "2", "three", "3", "four", "4", "five", "5", "six", "6", "seven", "7", "eight", "8", "nine", "9", "ten", "10");
     boolean isLeader(UUID id) { Player p = Bukkit.getPlayer(id); if (p == null) return false; for (Bot b : bots.values()) if (p.getName().equalsIgnoreCase(b.leader)) return true; return false; }
     /** "squad one destroy", "squad1 attack cinder crest", "retreat". returns false if no order word */
@@ -400,9 +400,10 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         org.bukkit.util.RayTraceResult rt = p.getWorld().rayTraceBlocks(p.getEyeLocation(), p.getEyeLocation().getDirection(), 120);
         Location look = rt != null && rt.getHitBlock() != null ? rt.getHitBlock().getLocation().add(0.5, 1, 0.5) : null;
         long until = ticks + 20L * 60;
+        mine.sort(Comparator.comparing(x -> x.name)); for (int i = 0; i < mine.size(); i++) { mine.get(i).lineIdx = i; mine.get(i).lineN = mine.size(); }
         for (Bot b : mine) {
             switch (w[0]) {
-                case "attack", "charge", "kill" -> {
+                case "attack", "charge", "kill", "surround", "push" -> {
                     b.mode = null; b.targets.clear(); b.forced = null;
                     if (!rest.isEmpty()) {
                         for (Bot o : bots.values()) if (o.squad != null && o.squad.replace(" ", "").equalsIgnoreCase(rest)) b.targets.add(o.name);
@@ -419,12 +420,27 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 }
                 case "destroy" -> { b.mode = "destroy"; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until; b.targets.clear(); b.forced = null; }
                 case "retreat", "fall", "back" -> { b.mode = "retreat"; b.modeUntil = ticks + 20L * 30; b.targets.clear(); b.forced = null; b.revenge = null; }
-                case "follow", "form", "regroup" -> { b.mode = null; b.targets.clear(); b.forced = null; b.revenge = null; }
-                case "stop", "hold" -> { b.mode = "hold"; b.modeSpot = b.p.getLocation(); b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
+                case "follow", "form", "regroup", "come", "here" -> { b.mode = null; b.targets.clear(); b.forced = null; b.revenge = null; }
+                case "stop", "hold", "stay", "freeze" -> { b.mode = "hold"; b.modeSpot = b.p.getLocation(); b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
                 case "scatter" -> { b.mode = "scatter"; b.modeSpot = null; b.modeUntil = ticks + 20L * 8; }
                 case "guard", "defend", "protect" -> { b.mode = "guard"; b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
                 case "spread" -> b.spread = Math.min(4, b.spread * 1.5);
                 case "tighten" -> b.spread = Math.max(0.5, b.spread / 1.5);
+                case "go", "move", "there" -> { b.mode = "goto"; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
+                case "hide", "vanish" -> hide(b, true);
+                case "appear", "show" -> hide(b, false);
+                case "heal", "eat" -> { b.mode = "heal"; b.modeUntil = ticks + 20L * 4; }
+                case "jump" -> { b.mode = "jump"; b.modeUntil = ticks + 30; }
+                case "sneak", "crouch" -> b.p.setSneaking(!b.p.isSneaking());
+                case "look" -> { b.mode = "look"; b.modeSpot = look != null ? look : p.getEyeLocation().add(p.getEyeLocation().getDirection().multiply(20)); b.modeUntil = ticks + 20L * 4; }
+                case "line", "wall" -> { b.mode = "line"; b.modeUntil = until * 10; }
+                case "dance" -> { b.mode = "dance"; b.modeUntil = ticks + 20L * 6; }
+                case "cheer" -> { b.mode = "cheer"; b.modeUntil = ticks + 20L * 3; }
+                case "mine", "dig" -> { b.mode = "destroy"; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until; b.targets.clear(); b.forced = null; }
+                case "sprint" -> b.walkOnly = false;
+                case "walk" -> b.walkOnly = true;
+                case "calm" -> b.rage = false;
+                case "rage" -> { b.rage = true; b.mode = null; }
             }
         }
         p.sendActionBar(ChatColor.GOLD + w[0].toUpperCase(Locale.ROOT) + ChatColor.GRAY + " → " + mine.size() + " bots" + (squad != null ? " (" + squad + ")" : ""));
