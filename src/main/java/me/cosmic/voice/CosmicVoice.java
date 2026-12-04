@@ -38,6 +38,7 @@ public class CosmicVoice implements ClientModInitializer {
         cfg.putIfAbsent("show-text", "true");
         cfg.putIfAbsent("mic", "");
         cfg.putIfAbsent("mode", "hold");
+        cfg.putIfAbsent("understand", "anything");
         cfg.putIfAbsent("enabled", "true");
         save();
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
@@ -101,7 +102,7 @@ public class CosmicVoice implements ClientModInitializer {
 
     void listen(String grammar) {
         AudioFormat fmt = new AudioFormat(16000f, 16, 1, true, false);
-        try (Recognizer rec = new Recognizer(model, 16000f, grammar)) {
+        try (Recognizer rec = cfg.getProperty("understand").equals("commands") ? new Recognizer(model, 16000f, grammar) : new Recognizer(model, 16000f)) {
             TargetDataLine line = openMic(); line.open(fmt); line.start();
             byte[] buf = new byte[3200];
             try { while (talking) { int n = line.read(buf, 0, buf.length); if (n > 0) rec.acceptWaveForm(buf, n); } }

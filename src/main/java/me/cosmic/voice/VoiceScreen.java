@@ -20,6 +20,7 @@ public class VoiceScreen extends Screen {
     static String keyName(int k) { String n = GLFW.glfwGetKeyName(k, 0); if (n != null) return n.toUpperCase(); return k == GLFW.GLFW_KEY_CAPS_LOCK ? "CAPS LOCK" : "key " + k; }
 
     String modeLabel() { return v.cfg.getProperty("mode").equals("toggle") ? "Listening: Toggle (tap to start, tap to send)" : "Listening: Hold to talk"; }
+    String undLabel() { return v.cfg.getProperty("understand").equals("commands") ? "Hears: only command words (most accurate)" : "Hears: anything you say (talk normally)"; }
     String onLabel() { return Boolean.parseBoolean(v.cfg.getProperty("enabled")) ? "Voice orders: §aON" : "Voice orders: §cOFF"; }
     @Override protected void init() {
         int x = width / 2 - 150, y = height / 4;
@@ -36,6 +37,8 @@ public class VoiceScreen extends Screen {
         }).bounds(x, y + 72, 300, 20).build());
         addRenderableWidget(Button.builder(Component.literal(modeLabel()), b -> {
             v.cfg.setProperty("mode", v.cfg.getProperty("mode").equals("toggle") ? "hold" : "toggle"); b.setMessage(Component.literal(modeLabel())); }).bounds(x, y - 48, 300, 20).build());
+        addRenderableWidget(Button.builder(Component.literal(undLabel()), b -> {
+            v.cfg.setProperty("understand", v.cfg.getProperty("understand").equals("commands") ? "anything" : "commands"); b.setMessage(Component.literal(undLabel())); }).bounds(x, y - 72, 300, 20).build());
         addRenderableWidget(Button.builder(Component.literal(onLabel()), b -> {
             v.cfg.setProperty("enabled", String.valueOf(!Boolean.parseBoolean(v.cfg.getProperty("enabled")))); b.setMessage(Component.literal(onLabel())); }).bounds(x, y - 24, 300, 20).build());
         words = new EditBox(font, x, y + 100, 300, 20, Component.literal("Extra words"));
