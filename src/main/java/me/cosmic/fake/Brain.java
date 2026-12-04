@@ -912,6 +912,8 @@ final class Brain {
     /** stuck in a hole or a cave: pearl, wind charge, pillar or mine out */
     boolean escape(Bot b, Location goal, double d, long now) {
         Player p = b.p; double dy = goal.getY() - p.getLocation().getY(); Location l = p.getLocation();
+        // leader in creative / spectator / flying: just walk under him, no pillars or pearls
+        if (leaderEnt(b) instanceof Player lp && (lp.getGameMode() == org.bukkit.GameMode.CREATIVE || lp.getGameMode() == org.bukkit.GameMode.SPECTATOR || lp.isFlying())) { b.bestD = 1e9; b.progAt = now; b.stuckPos = null; if (p.isSneaking()) p.setSneaking(false); b.escapeTry = -1; return false; }
         // only when we've fallen behind: close enough = just walk, no tricks
         if (d < 7 && Math.abs(dy) < 3) { b.bestD = 1e9; b.progAt = now; b.stuckPos = null; if (b.escapeTry == 4 && p.isSneaking()) p.setSneaking(false); b.escapeTry = -1; return false; }
         if (d + Math.abs(dy) < b.bestD - 1) { b.bestD = d + Math.abs(dy); b.progAt = now; }
