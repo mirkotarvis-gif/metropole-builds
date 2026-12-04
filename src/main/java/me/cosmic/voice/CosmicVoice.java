@@ -19,6 +19,7 @@ import java.util.zip.*;
 
 /** Hold the talk key (Caps Lock by default), say an order, let go: the words go to the server as /pb voice ... */
 public class CosmicVoice implements ClientModInitializer {
+    static CosmicVoice I;
     static final String MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip";
     static final List<String> WORDS = List.of("squad", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
             "attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "up", "regroup", "stop", "hold", "scatter",
@@ -27,6 +28,7 @@ public class CosmicVoice implements ClientModInitializer {
     volatile Model model; volatile boolean loading, talking; Thread mic; volatile String result;
 
     @Override public void onInitializeClient() {
+        I = this;
         dir = FabricLoader.getInstance().getConfigDir().resolve("cosmicvoice");
         try { Files.createDirectories(dir); } catch (IOException ignored) {}
         Path cf = dir.resolve("cosmicvoice.properties");
@@ -34,11 +36,27 @@ public class CosmicVoice implements ClientModInitializer {
         cfg.putIfAbsent("key", String.valueOf(GLFW.GLFW_KEY_CAPS_LOCK));
         cfg.putIfAbsent("extra-words", "cinder crest");
         cfg.putIfAbsent("show-text", "true");
-        try (Writer w = Files.newBufferedWriter(cf)) { cfg.store(w, "key = GLFW key code (280 = caps lock, 66 = B, 71 = G). extra-words = squad names / player names, comma separated"); } catch (IOException ignored) {}
-        try { key = Integer.parseInt(cfg.getProperty("key").trim()); } catch (Exception ignored) {}
+        cfg.putIfAbsent("mic", "");
+        save();
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
 
+    void save() {
+        try { key = Integer.parseInt(cfg.getProperty("key").trim()); } catch (Exception ignored) {}
+        try (Writer w = Files.newBufferedWriter(dir.resolve("cosmicvoice.properties"))) { cfg.store(w, "key = GLFW key code (280 = caps lock). mic = microphone name (empty = default). extra-words = squad / player names, comma separated"); } catch (IOException ignored) {}
+    }
+    static final AudioFormat FMT = new AudioFormat(16000f, 16, 1, true, false);
+    /** every microphone the PC has */
+    static List<String> mics() {
+        List<String> out = new ArrayList<>(); DataLine.Info want = new DataLine.Info(TargetDataLine.class, FMT);
+        for (Mixer.Info mi : AudioSystem.getMixerInfo()) try { if (AudioSystem.getMixer(mi).isLineSupported(want)) out.add(mi.getName()); } catch (Exception ignored) {}
+        return out;
+    }
+    TargetDataLine openMic() throws LineUnavailableException {
+        String name = cfg.getProperty("mic", "");
+        if (!name.isEmpty()) for (Mixer.Info mi : AudioSystem.getMixerInfo()) if (mi.getName().equals(name)) try { return AudioSystem.getTargetDataLine(FMT, mi); } catch (Exception ignored) {}
+        return AudioSystem.getTargetDataLine(FMT);
+    }
     void say(Minecraft mc, String s) { if (mc.player != null) mc.player.displayClientMessage(Component.literal(s), true); }
 
     void tick(Minecraft mc) {
@@ -76,7 +94,7 @@ public class CosmicVoice implements ClientModInitializer {
     void listen(String grammar) {
         AudioFormat fmt = new AudioFormat(16000f, 16, 1, true, false);
         try (Recognizer rec = new Recognizer(model, 16000f, grammar)) {
-            TargetDataLine line = AudioSystem.getTargetDataLine(fmt); line.open(fmt); line.start();
+            TargetDataLine line = openMic(); line.open(fmt); line.start();
             byte[] buf = new byte[3200];
             try { while (talking) { int n = line.read(buf, 0, buf.length); if (n > 0) rec.acceptWaveForm(buf, n); } }
             finally { line.stop(); line.close(); }

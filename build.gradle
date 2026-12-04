@@ -1,13 +1,14 @@
 plugins { id 'fabric-loom' version '1.14.10' }
-version = '1.1.0'
+version = '1.2.0'
 group = 'me.cosmic'
 base { archivesName = 'CosmicVoice-1.21.11' }
-repositories { mavenCentral() }
+repositories { mavenCentral(); maven { url = 'https://maven.terraformersmc.com/releases/' } }
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.11'
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.18.4'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.6+1.21.11'
+    modCompileOnly('com.terraformersmc:modmenu:17.1.0-beta.1') { transitive = false }
     implementation 'com.alphacephei:vosk:0.3.45'
     include 'com.alphacephei:vosk:0.3.45'
 }

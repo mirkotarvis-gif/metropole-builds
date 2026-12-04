@@ -6,6 +6,7 @@
   "description": "Hold a key and shout orders at your CosmicBots squad. Speech is recognised on your own PC and sent as /pb voice.",
   "authors": ["Mirko"],
   "environment": "client",
-  "entrypoints": { "client": ["me.cosmic.voice.CosmicVoice"] },
+  "entrypoints": { "client": ["me.cosmic.voice.CosmicVoice"], "modmenu": ["me.cosmic.voice.MenuHook"] },
+  "suggests": { "modmenu": "*" },
   "depends": { "fabricloader": ">=0.16.0", "fabric-api": "*", "minecraft": "~1.21.11", "java": ">=21" }
 }
