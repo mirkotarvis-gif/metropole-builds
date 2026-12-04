@@ -79,7 +79,7 @@ final class Voice implements VoicechatPlugin {
     String grammar() {
         Set<String> w = new LinkedHashSet<>(List.of("squad", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
                 "attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "up", "regroup", "stop", "hold", "scatter",
-                "guard", "defend", "protect", "spread", "out", "tighten", "pearl", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage", "all", "everyone"));
+                "guard", "defend", "protect", "spread", "out", "tighten", "pearl", "wind", "formation", "row", "rows", "per", "wide", "of", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage", "all", "everyone"));
         for (Bot b : pl.bots.values()) if (b.squad != null) for (String p : b.squad.toLowerCase(Locale.ROOT).split("[^a-z]+")) if (!p.isEmpty()) w.add(p);
         for (String f : pl.store.factions.keySet()) for (String p : f.toLowerCase(Locale.ROOT).split("[^a-z]+")) if (!p.isEmpty()) w.add(p);
         for (Player o : Bukkit.getOnlinePlayers()) { String n = o.getName().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", ""); if (n.length() >= 3 && pl.bot(o.getName()) == null) w.add(n); }

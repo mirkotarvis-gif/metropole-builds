@@ -365,8 +365,10 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         }, 20L);
     }
     // ================================================================ leader orders in chat (hidden)
-    static final Set<String> ORDERS = Set.of("attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "regroup", "stop", "hold", "scatter", "guard", "defend", "protect", "spread", "tighten", "pearl", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage");
-    static final Map<String, String> NUM = Map.of("one", "1", "two", "2", "three", "3", "four", "4", "five", "5", "six", "6", "seven", "7", "eight", "8", "nine", "9", "ten", "10");
+    static final Set<String> ORDERS = Set.of("attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "regroup", "stop", "hold", "scatter", "guard", "defend", "protect", "spread", "tighten", "pearl", "wind", "formation", "rows", "row", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage");
+    static final Map<String, String> NUM = new HashMap<>();
+    static { String[] n = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"};
+        for (int i = 1; i < n.length; i++) NUM.put(n[i], "" + i); NUM.put("thirty", "30"); NUM.put("forty", "40"); NUM.put("fifty", "50"); NUM.put("for", "4"); NUM.put("to", "2"); NUM.put("too", "2"); }
     boolean isLeader(UUID id) { Player p = Bukkit.getPlayer(id); if (p == null) return false; for (Bot b : bots.values()) if (p.getName().equalsIgnoreCase(b.leader)) return true; return false; }
     /** "squad one destroy", "squad1 attack cinder crest", "retreat". returns false if no order word */
     boolean spoken(Player p, String text) {
@@ -379,6 +381,8 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
             StringBuilder acc = new StringBuilder();
             for (int k = 0; k < w.length - 1; k++) { acc.append(w[k]); if (names.contains(acc.toString())) { squad = acc.toString(); i = k + 1; break; } }
         }
+        for (int k = i; k < w.length; k++) if (w[k].matches("rows?|formation|wide|per")) {   // "formation five per row", "rows of eight"
+            String[] f2 = new String[w.length - i + 1]; f2[0] = "formation"; System.arraycopy(w, i, f2, 1, w.length - i); order(p, f2, squad); return true; }
         while (i < w.length && !ORDERS.contains(w[i])) i++;
         if (i >= w.length) return false;
         order(p, Arrays.copyOfRange(w, i, w.length), squad);
@@ -426,6 +430,20 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 case "guard", "defend", "protect" -> { b.mode = "guard"; b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
                 case "spread" -> b.spread = Math.min(4, b.spread * 1.5);
                 case "tighten" -> b.spread = Math.max(0.5, b.spread / 1.5);
+                case "wind" -> {   // everyone wind-charges themselves up and toward the leader, each at their own moment
+                    Bukkit.getScheduler().runTaskLater(this, () -> { if (!b.p.isOnline() || b.p.isDead() || b.hidden) return;
+                        World bw = b.p.getWorld(); Location bl = b.p.getLocation();
+                        bw.playSound(bl, Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1f, 0.9f + (float) Math.random() * 0.3f); bw.spawnParticle(Particle.GUST_EMITTER_SMALL, bl, 1);
+                        org.bukkit.util.Vector tw = p.getWorld().equals(bw) ? p.getLocation().toVector().subtract(bl.toVector()).setY(0) : new org.bukkit.util.Vector();
+                        if (tw.lengthSquared() > 0) tw.normalize().multiply(0.45 + Math.random() * 0.3);
+                        b.p.setVelocity(tw.setY(1.25 + Math.random() * 0.3)); }, (long) (Math.random() * 14));
+                }
+                case "formation", "rows", "row" -> {
+                    int cols = 0; for (String x : w) { String d = NUM.getOrDefault(x, x); if (d.matches("\\d+")) { cols = Integer.parseInt(d); break; } }
+                    if (cols <= 0) cols = 5; cols = Math.min(cols, 60);
+                    int i = b.lineIdx, r = i / cols, c = i % cols; double sp = 2.0 * Math.max(0.6, b.spread);
+                    b.offRight = (c - (cols - 1) / 2.0) * sp; b.offBack = 3 + r * sp; b.mode = null; b.targets.clear(); b.forced = null;
+                }
                 case "go", "move", "there" -> { b.mode = "goto"; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
                 case "hide", "vanish" -> hide(b, true);
                 case "appear", "show" -> hide(b, false);
@@ -479,14 +497,18 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (!b.p.isOnline() || b.p.isDead()) return;
                 if (b.hidden) hide(b, false);
-                double ang = k * 2.39996, r = Math.sqrt(k) * 1.4;
-                Location sky = spot.clone().add(Math.cos(ang) * r, 70 + (k % 5) * 3, Math.sin(ang) * r);
+                // orbital strike: ring 0 = 1 pearl, ring j = 6j pearls, every ring drops together straight down
+                int ring = 0, left = k; while (left >= Math.max(1, 6 * ring)) { left -= Math.max(1, 6 * ring); ring++; }
+                int inRing = Math.max(1, 6 * ring); double ang = 2 * Math.PI * left / inRing + ring * 0.3, r = ring * 1.8;
+                Location sky = spot.clone().add(Math.cos(ang) * r, 90, Math.sin(ang) * r);
                 org.bukkit.entity.EnderPearl pe = w.spawn(sky, org.bukkit.entity.EnderPearl.class);
-                pe.setShooter(b.p); pe.setVelocity(new org.bukkit.util.Vector(0, -3.2, 0));
-                w.spawnParticle(Particle.PORTAL, sky, 30, 0.3, 0.3, 0.3, 0.2);
-            }, k / 3);
+                pe.setShooter(b.p); pe.setGravity(false); pe.setVelocity(new org.bukkit.util.Vector(0, -3.0, 0));
+                w.spawnParticle(Particle.PORTAL, sky, 20, 0.2, 0.2, 0.2, 0.2);
+                if (left == 0) { w.playSound(spot, Sound.ENTITY_TNT_PRIMED, 2f, 0.6f + ring * 0.05f); w.spawnParticle(Particle.END_ROD, spot.clone().add(0, 2, 0), 40, r * 0.5 + 0.2, 1.5, r * 0.5 + 0.2, 0.02); }
+            }, ringOf(k) * 6L);
         }
     }
+    static int ringOf(int k) { int ring = 0; while (k >= Math.max(1, 6 * ring)) { k -= Math.max(1, 6 * ring); ring++; } return ring; }
     final Map<String, String> leaderSquad = new HashMap<>();
     /** the squad a player is in: a bot's own squad, or the squad a real player leads */
     String squadOf(Player p) { Bot b = bot(p.getName()); return b != null ? b.squad : leaderSquad.get(p.getName().toLowerCase(Locale.ROOT)); }
@@ -496,6 +518,9 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         for (Player o : Bukkit.getOnlinePlayers()) if (o != b.p) { if (h) o.hidePlayer(this, b.p); else o.showPlayer(this, b.p); }
         b.p.setInvulnerable(h); b.p.setCollidable(!h);
         if (h) { b.forward = 0; b.strafe = 0; b.jump = false; b.curTarget = null; }
+        // park them deep under the map so nick / nametag plugins can't show their names either
+        if (h) { b.hideFrom = b.p.getLocation(); Location deep = b.hideFrom.clone(); deep.setY(b.p.getWorld().getMinHeight() + 5); b.p.teleport(deep); }
+        else if (b.hideFrom != null) { if (b.p.getLocation().getY() < b.p.getWorld().getMinHeight() + 10) b.p.teleport(b.hideFrom); b.hideFrom = null; }
     }
     @EventHandler public void onJoinHide(org.bukkit.event.player.PlayerJoinEvent e) { for (Bot b : bots.values()) if (b.hidden && b.p != e.getPlayer()) e.getPlayer().hidePlayer(this, b.p); }
     @EventHandler public void onQuit(PlayerQuitEvent e) {
