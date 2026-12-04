@@ -896,14 +896,22 @@ final class Brain {
             }
             case "destroy" -> {
                 if (b.modeSpot == null) return false;
+                // everyone gets their own patch of the area, so the whole place gets dug up, not one hole
+                double R = Math.min(40, 6 + Math.sqrt(Math.max(1, b.lineN)) * 3);
+                if (b.digSpot == null || now >= b.digNext || !b.digSpot.getWorld().equals(p.getWorld())) {
+                    double a = rnd.nextDouble() * Math.PI * 2, rr = Math.sqrt(rnd.nextDouble()) * R;
+                    b.digSpot = b.modeSpot.clone().add(Math.cos(a) * rr, 0, Math.sin(a) * rr); b.digNext = now + 160 + rnd.nextInt(240);
+                    b.digSpot.setY(p.getWorld().getHighestBlockYAt(b.digSpot) + 1);
+                }
                 Block best = null; double bd = 1e9; Location me = p.getEyeLocation();
                 for (int dx = -4; dx <= 4; dx++) for (int dy = -2; dy <= 4; dy++) for (int dz = -4; dz <= 4; dz++) {
                     Block x = me.getBlock().getRelative(dx, dy, dz); Material m = x.getType();
-                    if (!m.isSolid() || m.getHardness() < 0 || m == Material.BEDROCK || x.getLocation().distance(b.modeSpot) > 12) continue;
+                    if (!m.isSolid() || m.getHardness() < 0 || m == Material.BEDROCK || x.getLocation().distance(b.modeSpot) > R + 4) continue;
                     double dd = x.getLocation().add(0.5, 0.5, 0.5).distanceSquared(me); if (dd < bd && dd < 20) { bd = dd; best = x; } }
                 if (best != null) { face(b, best.getLocation().add(0.5, 0.5, 0.5), aimStep(b) * 2); if (now % 4 == b.name.hashCode() % 4 + 0 || rnd.nextInt(3) == 0) { best.breakNaturally(); p.swingMainHand(); } }
-                double d = flat(p.getLocation(), b.modeSpot);
-                if (d > 6 || best == null) { face(b, b.modeSpot.clone().add(rnd.nextGaussian() * 3, 1.6, rnd.nextGaussian() * 3), aimStep(b)); b.forward = 1; if (d > 10) run(b, true, now); else unstick(b); }
+                double d = flat(p.getLocation(), b.digSpot);
+                if (best == null && d < 3) b.digNext = 0;   // patch done: pick a new one
+                if (d > 5 || best == null) { face(b, b.digSpot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1; if (d > 10) run(b, true, now); else unstick(b); }
                 return true;
             }
         }

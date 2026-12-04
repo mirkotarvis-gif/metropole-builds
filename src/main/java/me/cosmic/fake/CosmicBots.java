@@ -383,15 +383,61 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         }
         for (int k = i; k < w.length; k++) if (w[k].matches("rows?|formation|wide|per")) {   // "formation five per row", "rows of eight"
             String[] f2 = new String[w.length - i + 1]; f2[0] = "formation"; System.arraycopy(w, i, f2, 1, w.length - i); order(p, f2, squad); return true; }
+        String[] said = Arrays.copyOfRange(w, i, w.length);
+        String[] it = understand(said);
+        if (it != null) { order(p, it, squad); return true; }
         while (i < w.length && !ORDERS.contains(w[i])) i++;
         if (i >= w.length) return false;
         order(p, Arrays.copyOfRange(w, i, w.length), squad);
         return true;
     }
+    /** talk normally: "we need to escape guys, let's leave through this tunnel, follow me" -> follow.
+     *  checked top to bottom, the first rule that matches wins */
+    static final String[][] SENSE = {
+        {"hide", "hide", "vanish", "disappear", "invisible", "go dark", "out of sight"},
+        {"appear", "appear", "show yourselves", "show up", "come out", "reveal", "unhide"},
+        {"wind", "wind charge", "wind", "launch", "fly up", "out of the hole", "out of this hole", "boost"},
+        {"pearl", "pearl", "teleport to"},
+        {"heal", "heal", "eat", "gap", "gapple", "apple", "golden", "food", "regen"},
+        {"line", "line up", "in a line", "make a wall", "wall up", "shoulder"},
+        {"follow", "follow me", "with me", "on me", "this way", "stick together", "stay close", "escape", "leave", "tunnel", "come here", "come to me", "get over here", "regroup", "form up", "let's go", "lets go", "move out", "come on"},
+        {"retreat", "retreat", "fall back", "run away", "back off", "pull back", "flee", "get out", "abort", "disengage"},
+        {"guard", "guard", "defend", "protect", "cover me", "watch my back", "bodyguard", "keep me safe"},
+        {"scatter", "scatter", "split up", "everyone split", "break formation"},
+        {"stay", "stop", "wait", "stay", "hold", "freeze", "don't move", "dont move", "stand still", "camp", "hold position"},
+        {"attack", "attack", "kill", "get him", "get them", "get her", "charge", "fight", "go for", "rush", "push", "surround", "focus", "slay", "murder", "take them", "take him", "beat"},
+        {"destroy", "destroy", "dig", "mine", "break", "tear down", "grief", "wreck", "demolish", "blow up", "flatten", "level it"},
+        {"go", "go there", "go to", "over there", "move there", "that way", "move to", "walk there", "head there", "go over"},
+        {"rage", "rage", "berserk", "go crazy", "no mercy", "go all in", "all in", "full send"},
+        {"calm", "calm", "chill", "relax", "easy", "careful"},
+        {"walk", "walk", "slow down", "quiet", "quietly", "sneaky"},
+        {"sprint", "sprint", "hurry", "faster", "run fast", "speed up", "quick"},
+        {"look", "look", "look at", "eyes on", "face"},
+        {"jump", "jump"}, {"dance", "dance", "party"}, {"cheer", "cheer", "celebrate", "salute", "we won", "victory"},
+        {"sneak", "sneak", "crouch", "shift"},
+        {"spread", "spread out", "more space", "spread"}, {"tighten", "tighten", "closer together", "tight"},
+    };
+    String[] understand(String[] w) {
+        String s = " " + String.join(" ", w) + " ";
+        // a name in the sentence = who to go after ("can you guys kill cinder crest", "get mangonugget")
+        String name = null; String joined = String.join("", w);
+        for (Player o : Bukkit.getOnlinePlayers()) { String n = o.getName().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); if (n.length() >= 3 && joined.contains(n) && bot(o.getName()) == null) { name = o.getName(); break; } }
+        if (name == null) for (Bot b : bots.values()) if (b.squad != null) { String n = b.squad.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); if (n.length() >= 3 && joined.contains(n)) { name = b.squad.replace(" ", ""); break; } }
+        if (name == null) for (String f : store.factions.keySet()) { String n = f.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); if (n.length() >= 3 && joined.contains(n)) { name = f.replace(" ", ""); break; } }
+        for (String[] r : SENSE) for (int k = 1; k < r.length; k++) if (s.contains(" " + r[k] + " ") || r[k].contains(" ") && s.contains(r[k])) {
+            String o = r[0];
+            if (o.equals("destroy") && name != null) o = "attack";            // "destroy cinder crest" = fight them
+            if (o.equals("attack") && name != null) return new String[]{"attack", name};
+            return new String[]{o};
+        }
+        return null;
+    }
     @EventHandler(priority = EventPriority.LOWEST) public void onOrder(io.papermc.paper.event.player.AsyncChatEvent e) {
         Player p = e.getPlayer(); if (!isLeader(p.getUniqueId())) return;
         String text = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(e.originalMessage());
         String low = text.toLowerCase(Locale.ROOT).replaceAll("[!?.,]", " ").trim(); String[] w = low.split("\\s+");
+        // "bots ...", "guys ...", "army ..." = talk to them normally, anything after it is an order
+        if (w.length > 1 && w[0].matches("bots|guys|boys|army|team|everyone|soldiers")) { e.setCancelled(true); String rest = low.substring(w[0].length()).trim(); Bukkit.getScheduler().runTask(this, () -> { if (!spoken(p, rest)) p.sendActionBar(ChatColor.RED + "They didn't understand: " + ChatColor.WHITE + rest); }); return; }
         boolean any = false; for (String x : w) if (ORDERS.contains(x)) { any = true; break; }
         if (!any) return;
         e.setCancelled(true);
@@ -422,7 +468,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                         if (hit != null) b.forced = hit.getUniqueId();
                     }
                 }
-                case "destroy" -> { b.mode = "destroy"; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until; b.targets.clear(); b.forced = null; }
+                case "destroy" -> { b.mode = "destroy"; b.digSpot = null; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until; b.targets.clear(); b.forced = null; }
                 case "retreat", "fall", "back" -> { b.mode = "retreat"; b.modeUntil = ticks + 20L * 30; b.targets.clear(); b.forced = null; b.revenge = null; }
                 case "follow", "form", "regroup", "come", "here" -> { b.mode = null; b.targets.clear(); b.forced = null; b.revenge = null; }
                 case "stop", "hold", "stay", "freeze" -> { b.mode = "hold"; b.modeSpot = b.p.getLocation(); b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
@@ -454,7 +500,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 case "line", "wall" -> { b.mode = "line"; b.modeUntil = until * 10; }
                 case "dance" -> { b.mode = "dance"; b.modeUntil = ticks + 20L * 6; }
                 case "cheer" -> { b.mode = "cheer"; b.modeUntil = ticks + 20L * 3; }
-                case "mine", "dig" -> { b.mode = "destroy"; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until; b.targets.clear(); b.forced = null; }
+                case "mine", "dig" -> { b.mode = "destroy"; b.digSpot = null; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until; b.targets.clear(); b.forced = null; }
                 case "sprint" -> b.walkOnly = false;
                 case "walk" -> b.walkOnly = true;
                 case "calm" -> b.rage = false;
