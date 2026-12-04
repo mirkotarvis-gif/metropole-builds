@@ -23,7 +23,7 @@ public class CosmicVoice implements ClientModInitializer {
     static final String MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip";
     static final List<String> WORDS = List.of("squad", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
             "attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "up", "regroup", "stop", "hold", "scatter",
-            "guard", "defend", "protect", "spread", "out", "tighten", "pearl", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage", "all", "everyone", "me");
+            "guard", "defend", "protect", "spread", "out", "tighten", "pearl", "wind", "formation", "row", "rows", "per", "wide", "of", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage", "all", "everyone", "me");
     Path dir; Properties cfg = new Properties(); int key = GLFW.GLFW_KEY_CAPS_LOCK;
     volatile Model model; volatile boolean loading, talking; Thread mic; volatile String result;
 
