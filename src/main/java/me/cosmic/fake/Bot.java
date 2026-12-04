@@ -64,6 +64,7 @@ final class Bot {
     double flickOver; Material lastHeld; long switchReady, fightStart, glanceUntil, nextGlance, killAt = -1000, lookUntil;
     // ---- hidden (vanished but still online) + own brain
     boolean hidden, walkOnly, rage; Location stuckPos; long stuckChk; int lineIdx, lineN = 1; Location hideFrom, digSpot; long digNext;
+    LivingEntity tgtCache; long tgtNext; int lod; String kit;
     final int pick = pr.nextInt(4);                 // 0 nearest, 1 weakest, 2 sticks to one target, 3 protects the leader first
     final double brave = pr.nextDouble(), flank = (pr.nextDouble() - 0.5) * 2.4, hpBail = 0.25 + pr.nextDouble() * 0.3;
     LivingEntity sticky;

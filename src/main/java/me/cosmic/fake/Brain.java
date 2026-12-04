@@ -80,7 +80,14 @@ final class Brain {
     }
 
     // =================================================================== targeting
+    /** target search is the expensive part with thousands of bots: reuse the answer for a few ticks */
     LivingEntity target(Bot b, long now) {
+        if (now < b.tgtNext && (b.tgtCache == null || b.tgtCache.isValid() && !b.tgtCache.isDead())) return b.tgtCache;
+        LivingEntity t = targetSlow(b, now);
+        b.tgtCache = t; b.tgtNext = now + (t != null ? 4 : 10 + b.lod * 10) + (b.name.hashCode() & 3);
+        return t;
+    }
+    LivingEntity targetSlow(Bot b, long now) {
         Player p = b.p; double vd = st.d("view-distance");
         if (b.forced != null) { Entity e = Bukkit.getEntity(b.forced); if (e instanceof LivingEntity le && valid(b, le, vd * 4, true)) return le; b.forced = null; }
         // chosen targets (/pvpbot target): hunt the closest one

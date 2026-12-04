@@ -173,6 +173,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 b.asleep = !near;
             }
         }
+        if (ticks % 20 == 0) { real.clear(); for (Player o : Bukkit.getOnlinePlayers()) if (bot(o.getName()) == null) real.add(o); }
         if (ticks % 20 == 0) { leaderSquad.clear(); for (Bot b : bots.values()) if (b.leader != null && b.squad != null) leaderSquad.put(b.leader.toLowerCase(Locale.ROOT), b.squad); }
         if (saveSoon && ticks % 100 == 0) { saveSoon = false; saveBotsNow(); }
         for (Bot b : new ArrayList<>(bots.values())) {
@@ -180,9 +181,12 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 if (!b.p.isOnline()) { bots.remove(b.name.toLowerCase(Locale.ROOT)); continue; }
                 if (ticks % 20 == 0) Nms.keepAlive(b.nms);
                 if (b.p.isDead() || b.asleep || b.hidden) continue;
+                // far from every real player: think less often (nobody sees them, the server breathes)
+                if (ticks % 20 == (b.name.hashCode() & 15)) { double m = 1e18; for (Player r : real) if (r.getWorld().equals(b.p.getWorld())) m = Math.min(m, r.getLocation().distanceSquared(b.p.getLocation())); b.lod = m < 64 * 64 ? 0 : m < 160 * 160 ? 1 : 2; }
+                boolean think = b.lod == 0 || (ticks + b.name.hashCode()) % (b.lod == 1 ? 3 : 10) == 0;
                 boolean manual = !b.acts.isEmpty() || b.manualForward != 0 || b.manualStrafe != 0;
                 if (manual) { manual(b); b.forward = b.manualForward; b.strafe = b.manualStrafe; b.jump = b.acts.containsKey("jump") && !b.acts.get("jump").once; }
-                else brain.tick(b, ticks);
+                else if (think) brain.tick(b, ticks);
                 float sneak = b.p.isSneaking() ? 0.3f : 1f;
                 Nms.tick(b.nms, (float) (b.forward * speed * sneak), (float) (b.strafe * speed * sneak), b.jump, ticks);
             } catch (Throwable t) { getLogger().warning("bot " + b.name + ": " + t); }
@@ -450,6 +454,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         org.bukkit.util.RayTraceResult rt = p.getWorld().rayTraceBlocks(p.getEyeLocation(), p.getEyeLocation().getDirection(), 120);
         Location look = rt != null && rt.getHitBlock() != null ? rt.getHitBlock().getLocation().add(0.5, 1, 0.5) : null;
         long until = ticks + 20L * 60;
+        for (Bot b : mine) b.tgtNext = 0;
         mine.sort(Comparator.comparing(x -> x.name)); for (int i = 0; i < mine.size(); i++) { mine.get(i).lineIdx = i; mine.get(i).lineN = mine.size(); }
         for (Bot b : mine) {
             switch (w[0]) {
@@ -555,7 +560,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         }
     }
     static int ringOf(int k) { int ring = 0; while (k >= Math.max(1, 6 * ring)) { k -= Math.max(1, 6 * ring); ring++; } return ring; }
-    final Map<String, String> leaderSquad = new HashMap<>();
+    final Map<String, String> leaderSquad = new HashMap<>(); final List<Player> real = new ArrayList<>();
     /** the squad a player is in: a bot's own squad, or the squad a real player leads */
     String squadOf(Player p) { Bot b = bot(p.getName()); return b != null ? b.squad : leaderSquad.get(p.getName().toLowerCase(Locale.ROOT)); }
     /** vanish a bot: gone from the world and tab for everyone, but still online. it wakes up when a horn calls it */

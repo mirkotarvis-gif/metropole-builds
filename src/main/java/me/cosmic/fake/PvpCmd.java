@@ -94,6 +94,14 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                 case "squad", "make-squad" -> {
                     if (!(s instanceof Player p) || a.length < 2) { s.sendMessage(R + "/pvpbot squad <name> <count|all> [leader]  |  /pvpbot squad <name> tp"); return true; }
                     String name = a[1];
+                    if (a.length > 3 && a[2].equalsIgnoreCase("kit")) {   // /pb squad <name> kit <kit> [count]: give a kit to the whole squad, or to N of them
+                        ItemStack[] k = st.kits.get(a[3].toLowerCase(Locale.ROOT)); if (k == null) { s.sendMessage(R + "No kit " + a[3] + ". /pb kits"); return true; }
+                        int max = a.length > 4 ? Integer.parseInt(a[4]) : Integer.MAX_VALUE, n = 0;
+                        List<Bot> sq = new ArrayList<>(); for (Bot b : pl.bots.values()) if (name.equalsIgnoreCase(b.squad)) sq.add(b);
+                        sq.sort(Comparator.comparing((Bot b) -> a[3].equalsIgnoreCase(b.kit) ? 1 : 0).thenComparing(b -> b.kit == null ? 0 : 1));   // ones without a kit first
+                        for (Bot b : sq) { if (n >= max) break; giveKit(b.p, k); b.kit = a[3].toLowerCase(Locale.ROOT); n++; }
+                        s.sendMessage(G + "Gave " + W + a[3] + G + " to " + n + " bots of " + W + name); return true;
+                    }
                     if (a.length > 2 && a[2].equalsIgnoreCase("tp")) {
                         List<Bot> sq = new ArrayList<>(); for (Bot b : pl.bots.values()) if (name.equalsIgnoreCase(b.squad)) sq.add(b);
                         Location L = p.getLocation(); double yaw = Math.toRadians(L.getYaw()); double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
