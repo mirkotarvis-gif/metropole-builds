@@ -25,7 +25,7 @@ public class CosmicVoice implements ClientModInitializer {
             "attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "up", "regroup", "stop", "hold", "scatter",
             "guard", "defend", "protect", "spread", "out", "tighten", "pearl", "wind", "formation", "row", "rows", "per", "wide", "of", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage", "all", "everyone", "me");
     Path dir; Properties cfg = new Properties(); int key = GLFW.GLFW_KEY_CAPS_LOCK;
-    volatile Model model; volatile boolean loading, talking; Thread mic; volatile String result;
+    volatile Model model; volatile boolean loading, talking; boolean wasDown; Thread mic; volatile String result;
 
     @Override public void onInitializeClient() {
         I = this;
@@ -37,6 +37,8 @@ public class CosmicVoice implements ClientModInitializer {
         cfg.putIfAbsent("extra-words", "cinder crest");
         cfg.putIfAbsent("show-text", "true");
         cfg.putIfAbsent("mic", "");
+        cfg.putIfAbsent("mode", "hold");
+        cfg.putIfAbsent("enabled", "true");
         save();
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
@@ -70,8 +72,14 @@ public class CosmicVoice implements ClientModInitializer {
         if (mc.player == null) return;
         long win = GLFW.glfwGetCurrentContext(); if (win == 0) return;
         boolean down = mc.screen == null && GLFW.glfwGetKey(win, key) == GLFW.GLFW_PRESS;
-        if (down && !talking) start(mc);
-        else if (!down && talking) talking = false;   // the mic thread sees this and sends the result
+        if (!Boolean.parseBoolean(cfg.getProperty("enabled"))) { talking = false; wasDown = down; return; }
+        if (cfg.getProperty("mode").equals("toggle")) {   // tap to start listening, tap again to send
+            if (down && !wasDown) { if (!talking) start(mc); else talking = false; }
+        } else {
+            if (down && !talking) start(mc);
+            else if (!down && talking) talking = false;   // the mic thread sees this and sends the result
+        }
+        wasDown = down;
     }
 
     void start(Minecraft mc) {
