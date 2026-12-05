@@ -263,7 +263,7 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
     }
     /** compact undo record: positions + old states as palette ids */
     static final class Undo {
-        int n; int[] xyz = new int[3 * 4096]; int[] st = new int[4096]; final List<BlockData> pal = new ArrayList<>(); final Map<String, Integer> idx = new HashMap<>();
+        World world; int n; int[] xyz = new int[3 * 4096]; int[] st = new int[4096]; final List<BlockData> pal = new ArrayList<>(); final Map<String, Integer> idx = new HashMap<>();
         void add(int x, int y, int z, BlockData old) {
             if (n == st.length) { st = Arrays.copyOf(st, n * 2); xyz = Arrays.copyOf(xyz, n * 6); }
             String k = old.getAsString(); Integer i = idx.get(k); if (i == null) { i = pal.size(); pal.add(old); idx.put(k, i); }
@@ -274,10 +274,14 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
     private void place(CommandSender s, World w, Build b) {
         if (job != null) { msg(s, "§cBusy with " + jobName + ". §f/claude stop first."); return; }
         BlockData[] pal = new BlockData[b.pal().size()];
-        for (int i = 0; i < pal.length; i++) try { String st = b.pal().get(i); pal[i] = Bukkit.createBlockData(st.contains(":") ? st : "minecraft:" + st); } catch (Throwable e) { getLogger().warning("Unknown block " + b.pal().get(i)); }
+        List<String> unknown = new ArrayList<>();
+        for (int i = 0; i < pal.length; i++) { String st = b.pal().get(i); String id = st.contains(":") ? st : "minecraft:" + st;
+            try { pal[i] = Bukkit.createBlockData(id); }
+            catch (Throwable e) { String alt = Fixer.rename(id); try { if (alt == null) throw e; pal[i] = Bukkit.createBlockData(alt); } catch (Throwable e2) { unknown.add(st); getLogger().warning("Unknown block " + st); } } }
+        if (!unknown.isEmpty()) msg(s, "§c" + unknown.size() + " block types don't exist on this server and will be skipped: §7" + String.join(", ", unknown.subList(0, Math.min(8, unknown.size()))));
         Cursor cur;
         try { cur = new Cursor(b.gz()); } catch (IOException e) { msg(s, "§cBroken build file."); return; }
-        Undo old = new Undo();
+        Undo old = new Undo(); old.world = w;
         undos.push(old); while (undos.size() > 3) undos.removeLast();
         msg(s, "Building §e" + b.title() + "§f" + (b.count() >= 0 ? " (" + b.count() + " blocks)" : "") + "... §7/claude stop to pause, /claude undo to remove");
         jobName = "build " + b.name();
@@ -303,14 +307,44 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
                 } catch (IOException e) { job.cancel(); job = null; ops("§cBuild file broke halfway: " + e.getMessage()); return; }
                 int pct = (int) (100L * i / total);
                 if (b.count() > 0 && pct / 10 != lastPct / 10 && pct < 100) { lastPct = pct; ops("§7" + b.title() + ": " + pct + "%"); }
-                if (cur.done) { job.cancel(); job = null; ops("§a✔ Built " + b.title() + " §7(" + i + " blocks, " + (System.currentTimeMillis() - t0) / 1000 + "s). §f/claude undo §7removes it."); }
+                if (cur.done) { job.cancel(); job = null; ops("§a✔ Built " + b.title() + " §7(" + i + " blocks, " + (System.currentTimeMillis() - t0) / 1000 + "s). §7Finishing touches..."); finish(s, w, old); }
             }
         }, 1L, 1L);
+    }
+    /** after placing: connect fences/walls/panes, set stair corners, hang loose lanterns on chains, drop floating bits */
+    private void finish(CommandSender s, World w, Undo u) {
+        Map<String, Integer> n = new TreeMap<>(); jobName = "finishing";
+        job = Bukkit.getScheduler().runTaskTimer(this, new Runnable() {
+            int pass = 0, i = 0;
+            public void run() {
+                long dl = System.nanoTime() + 30_000_000L;
+                while (System.nanoTime() < dl) {
+                    if (i >= u.n) { if (++pass > 1) { job.cancel(); job = null;
+                            if (n.isEmpty()) ops("§a✔ " + "Finished, nothing needed fixing."); else { ops("§a✔ Finished. Fixed:"); n.forEach((k, v) -> ops("§7  " + k + ": §f" + v)); } return; }
+                        i = 0; }
+                    Block b = w.getBlockAt(u.xyz[3 * i], u.xyz[3 * i + 1], u.xyz[3 * i + 2]); i++;
+                    if (pass == 0) { String r = Fixer.support(b); if (r != null) n.merge(r, 1, Integer::sum); }
+                    else { String r = Fixer.shape(b); if (r != null) n.merge(r, 1, Integer::sum);
+                        for (BlockFace f : Fixer.H) { Block o = b.getRelative(f); String r2 = Fixer.shape(o); if (r2 != null) n.merge(r2, 1, Integer::sum); } }
+                }
+            }
+        }, 1L, 1L);
+    }
+    /** /claude fix <radius>: the same finishing pass over everything around you */
+    private void fixArea(Player p, int r) {
+        Undo u = new Undo(); u.world = p.getWorld(); Location o = p.getLocation();
+        for (int x = o.getBlockX() - r; x <= o.getBlockX() + r; x++) for (int z = o.getBlockZ() - r; z <= o.getBlockZ() + r; z++)
+            for (int y = Math.max(p.getWorld().getMinHeight(), o.getBlockY() - 30); y <= Math.min(p.getWorld().getMaxHeight() - 1, o.getBlockY() + 150); y++) {
+                Material m = p.getWorld().getBlockAt(x, y, z).getType(); if (m.isAir() || m.isOccluding()) continue;
+                if (u.n == u.st.length) { u.st = Arrays.copyOf(u.st, u.n * 2); u.xyz = Arrays.copyOf(u.xyz, u.n * 6); }
+                u.xyz[3 * u.n] = x; u.xyz[3 * u.n + 1] = y; u.xyz[3 * u.n + 2] = z; u.n++; }
+        msg(p, "Checking " + u.n + " blocks...");
+        finish(p, p.getWorld(), u);
     }
     private void doUndo(CommandSender s) {
         if (job != null) { msg(s, "§c/claude stop first."); return; }
         if (undos.isEmpty()) { msg(s, "Nothing to undo."); return; }
-        Undo u = undos.pop(); World w = s instanceof Player p ? p.getWorld() : Bukkit.getWorlds().get(0);
+        Undo u = undos.pop(); World w = u.world != null ? u.world : s instanceof Player p ? p.getWorld() : Bukkit.getWorlds().get(0);
         msg(s, "Undoing " + u.n + " blocks...");
         jobName = "undo";
         job = Bukkit.getScheduler().runTaskTimer(this, new Runnable() {
@@ -347,6 +381,8 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
                 withBuild(s, a[1], b -> place(s, w, b));
             }
             case "undo" -> doUndo(s);
+            case "fix" -> { if (!(s instanceof Player p)) { msg(s, "In game only."); return true; } if (job != null) { msg(s, "§cBusy. /claude stop first."); return true; }
+                int r = 80; if (a.length > 1) try { r = Math.max(8, Math.min(300, Integer.parseInt(a[1]))); } catch (NumberFormatException ignored) { } fixArea(p, r); }
             case "stop" -> { if (job != null) { job.cancel(); job = null; msg(s, "Stopped " + jobName + ". §7(/claude undo removes what was placed)"); } else msg(s, "Nothing running."); }
             default -> {
                 msg(s, "§e/claude scan [radius] [name] [deep] §7- send the terrain around you to Claude (radius 16-1000, default 80, add deep to scan all the way down)");
