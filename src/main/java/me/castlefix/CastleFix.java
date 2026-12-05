@@ -79,9 +79,9 @@ public class CastleFix extends JavaPlugin {
                 else if (!standOk(b)) { count("standing lanterns with nothing under them"); if (fix) b.setType(Material.AIR, false); }
                 return;
             }
-            if (m == Material.CHAIN && d instanceof Orientable o && o.getAxis() == Axis.Y) {
+            if (m == Material.IRON_CHAIN && d instanceof Orientable o && o.getAxis() == Axis.Y) {
                 Block up = b.getRelative(BlockFace.UP), dn = b.getRelative(BlockFace.DOWN);
-                boolean topOk = hangsOk(up), hasLoad = dn.getType() == Material.CHAIN || dn.getBlockData() instanceof Lantern || !dn.getType().isAir();
+                boolean topOk = hangsOk(up), hasLoad = dn.getType() == Material.IRON_CHAIN || dn.getBlockData() instanceof Lantern || !dn.getType().isAir();
                 if (!topOk || !hasLoad) { count("loose chains removed"); if (fix) b.setType(Material.AIR, false); }
                 return;
             }
@@ -93,21 +93,21 @@ public class CastleFix extends JavaPlugin {
                 if (!(other.getBlockData() instanceof Door)) { count("half doors removed"); if (fix) b.setType(Material.AIR, false); }
                 return;
             }
-            if (d instanceof Bed bed) {
-                Block other = b.getRelative(bed.getPart() == Bed.Part.HEAD ? bed.getFacing().getOppositeFace() : bed.getFacing());
-                if (!(other.getBlockData() instanceof Bed)) { count("half beds removed"); if (fix) b.setType(Material.AIR, false); }
+            if (d instanceof org.bukkit.block.data.type.Bed bed) {
+                Block other = b.getRelative(bed.getPart() == org.bukkit.block.data.type.Bed.Part.HEAD ? bed.getFacing().getOppositeFace() : bed.getFacing());
+                if (!(other.getBlockData() instanceof org.bukkit.block.data.type.Bed)) { count("half beds removed"); if (fix) b.setType(Material.AIR, false); }
             }
         }
-        BlockData chainY() { Orientable c = (Orientable) Material.CHAIN.createBlockData(); c.setAxis(Axis.Y); return c; }
-        boolean hangsOk(Block up) { Material m = up.getType(); if (m == Material.CHAIN) return true; if (m.isAir()) return false; return solidBelowFace(up) || up.getBlockData() instanceof Fence || up.getBlockData() instanceof Wall || m == Material.IRON_BARS; }
+        BlockData chainY() { Orientable c = (Orientable) Material.IRON_CHAIN.createBlockData(); c.setAxis(Axis.Y); return c; }
+        boolean hangsOk(Block up) { Material m = up.getType(); if (m == Material.IRON_CHAIN) return true; if (m.isAir()) return false; return solidBelowFace(up) || up.getBlockData() instanceof Fence || up.getBlockData() instanceof Wall || m == Material.IRON_BARS; }
         boolean solidBelowFace(Block u) { BlockData d = u.getBlockData();
             if (d instanceof Slab sl) return sl.getType() != Slab.Type.BOTTOM;
             if (d instanceof Stairs st) return st.getHalf() == Bisected.Half.TOP;
-            if (d instanceof Fence || d instanceof Wall || u.getType() == Material.CHAIN || u.getType() == Material.IRON_BARS) return true;
+            if (d instanceof Fence || d instanceof Wall || u.getType() == Material.IRON_CHAIN || u.getType() == Material.IRON_BARS) return true;
             return u.getType().isSolid() && u.getType().isOccluding() || u.getType().isSolid() && !(d instanceof Lantern); }
         boolean standOk(Block b) { Block dn = b.getRelative(BlockFace.DOWN); Material m = dn.getType(); if (m.isAir()) return false; BlockData d = dn.getBlockData();
             if (d instanceof Slab sl) return sl.getType() != Slab.Type.TOP || true;
-            if (m.name().endsWith("CARPET") || d instanceof Lantern || m == Material.CHAIN && b.getType() != Material.LANTERN) return false;
+            if (m.name().endsWith("CARPET") || d instanceof Lantern || m == Material.IRON_CHAIN && b.getType() != Material.LANTERN) return false;
             return m.isSolid() || d instanceof Fence || d instanceof Wall || m == Material.IRON_BARS || d instanceof Stairs; }
 
         // ---------------- pass 2: connections and stair shapes
