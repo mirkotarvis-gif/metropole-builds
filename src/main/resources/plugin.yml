@@ -1,0 +1,11 @@
+name: WearDown
+version: 1.0.0
+main: me.wear.WearDown
+api-version: '1.21'
+commands:
+  wear:
+    description: Open the wear GUI to damage your armor and tools
+    usage: /wear [player]
+    permission: wear.use
+permissions:
+  wear.use: { default: op }
