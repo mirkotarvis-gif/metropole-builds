@@ -293,13 +293,14 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
                 try {
                     int[] q;
                     while (System.nanoTime() < dl) {
-                        for (int k = 0; k < 64; k++) {
+                        for (int k = 0; k < 512; k++) {
                             q = cur.next();
                             if (q == null) break;
                             i++;
                             BlockData bd = pal[q[3]]; if (bd == null) continue;
                             Block bl = w.getBlockAt(q[0], q[1], q[2]);
-                            old.add(q[0], q[1], q[2], bl.getBlockData());
+                            BlockData cur0 = bl.getBlockData(); if (cur0.equals(bd)) continue;   // already right: skip (fast, and keeps undo small)
+                            old.add(q[0], q[1], q[2], cur0);
                             bl.setBlockData(bd, false);
                         }
                         if (cur.done) break;
