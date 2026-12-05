@@ -325,7 +325,7 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
                     Block b = w.getBlockAt(u.xyz[3 * i], u.xyz[3 * i + 1], u.xyz[3 * i + 2]); i++;
                     if (pass == 0) { String r = Fixer.support(b); if (r != null) n.merge(r, 1, Integer::sum); }
                     else { String r = Fixer.shape(b); if (r != null) n.merge(r, 1, Integer::sum);
-                        for (BlockFace f : Fixer.H) { Block o = b.getRelative(f); String r2 = Fixer.shape(o); if (r2 != null) n.merge(r2, 1, Integer::sum); } }
+                        for (org.bukkit.block.BlockFace f : Fixer.H) { Block o = b.getRelative(f); String r2 = Fixer.shape(o); if (r2 != null) n.merge(r2, 1, Integer::sum); } }
                 }
             }
         }, 1L, 1L);
