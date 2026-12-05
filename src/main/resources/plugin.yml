@@ -1,0 +1,11 @@
+name: CastleFix
+version: 1.0.0
+main: me.castlefix.CastleFix
+api-version: '1.21'
+commands:
+  castlefix:
+    description: Fix floating lights, broken connections and stair shapes in an area
+    usage: /castlefix <check|fix> <radius> | /castlefix <check|fix> area <x1> <y1> <z1> <x2> <y2> <z2>
+    permission: castlefix.use
+permissions:
+  castlefix.use: { default: op }
