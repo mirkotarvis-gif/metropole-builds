@@ -332,14 +332,22 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
     }
     /** /claude fix <radius>: the same finishing pass over everything around you */
     private void fixArea(Player p, int r) {
-        Undo u = new Undo(); u.world = p.getWorld(); Location o = p.getLocation();
-        for (int x = o.getBlockX() - r; x <= o.getBlockX() + r; x++) for (int z = o.getBlockZ() - r; z <= o.getBlockZ() + r; z++)
-            for (int y = Math.max(p.getWorld().getMinHeight(), o.getBlockY() - 30); y <= Math.min(p.getWorld().getMaxHeight() - 1, o.getBlockY() + 150); y++) {
-                Material m = p.getWorld().getBlockAt(x, y, z).getType(); if (m.isAir() || m.isOccluding()) continue;
-                if (u.n == u.st.length) { u.st = Arrays.copyOf(u.st, u.n * 2); u.xyz = Arrays.copyOf(u.xyz, u.n * 6); }
-                u.xyz[3 * u.n] = x; u.xyz[3 * u.n + 1] = y; u.xyz[3 * u.n + 2] = z; u.n++; }
-        msg(p, "Checking " + u.n + " blocks...");
-        finish(p, p.getWorld(), u);
+        Undo u = new Undo(); u.world = p.getWorld(); Location o = p.getLocation(); World w = p.getWorld();
+        int x0 = o.getBlockX() - r, x1 = o.getBlockX() + r, z0 = o.getBlockZ() - r, z1 = o.getBlockZ() + r;
+        int y0 = Math.max(w.getMinHeight(), o.getBlockY() - 30), y1 = Math.min(w.getMaxHeight() - 1, o.getBlockY() + 150);
+        msg(p, "Looking through the area..."); jobName = "fix scan";
+        job = Bukkit.getScheduler().runTaskTimer(this, new Runnable() {
+            int x = x0;
+            public void run() {
+                long dl = System.nanoTime() + 30_000_000L;
+                while (System.nanoTime() < dl && x <= x1) { for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) {
+                        Material m = w.getBlockAt(x, y, z).getType(); if (m.isAir() || m.isOccluding()) continue;
+                        if (u.n == u.st.length) { u.st = Arrays.copyOf(u.st, u.n * 2); u.xyz = Arrays.copyOf(u.xyz, u.n * 6); }
+                        u.xyz[3 * u.n] = x; u.xyz[3 * u.n + 1] = y; u.xyz[3 * u.n + 2] = z; u.n++; }
+                    x++; }
+                if (x > x1) { job.cancel(); job = null; msg(p, "Checking " + u.n + " blocks..."); finish(p, w, u); }
+            }
+        }, 1L, 1L);
     }
     private void doUndo(CommandSender s) {
         if (job != null) { msg(s, "§c/claude stop first."); return; }
@@ -382,7 +390,7 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
             }
             case "undo" -> doUndo(s);
             case "fix" -> { if (!(s instanceof Player p)) { msg(s, "In game only."); return true; } if (job != null) { msg(s, "§cBusy. /claude stop first."); return true; }
-                int r = 80; if (a.length > 1) try { r = Math.max(8, Math.min(300, Integer.parseInt(a[1]))); } catch (NumberFormatException ignored) { } fixArea(p, r); }
+                int r = 80; if (a.length > 1) try { r = Math.max(8, Math.min(250, Integer.parseInt(a[1]))); } catch (NumberFormatException ignored) { } fixArea(p, r); }
             case "stop" -> { if (job != null) { job.cancel(); job = null; msg(s, "Stopped " + jobName + ". §7(/claude undo removes what was placed)"); } else msg(s, "Nothing running."); }
             default -> {
                 msg(s, "§e/claude scan [radius] [name] [deep] §7- send the terrain around you to Claude (radius 16-1000, default 80, add deep to scan all the way down)");
