@@ -1,8 +1,12 @@
 plugins { id 'java' }
 group = 'me.keepxp'
 version = '1.0.0'
-repositories { mavenCentral(); maven { url = 'https://repo.papermc.io/repository/maven-public/' } }
-dependencies { compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT' }
+repositories { mavenCentral(); maven { url = 'https://repo.papermc.io/repository/maven-public/' }; maven { url = 'https://maven.enginehub.org/repo/' } }
+dependencies {
+  compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
+  compileOnly('com.sk89q.worldedit:worldedit-core:7.3.+') { transitive = false }
+  compileOnly('com.sk89q.worldedit:worldedit-bukkit:7.3.+') { transitive = false }
+}
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
 jar { archiveFileName = 'ClaudeBridge-1.21.11.jar' }

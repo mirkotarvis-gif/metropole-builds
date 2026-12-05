@@ -1,5 +1,5 @@
 name: ClaudeBridge
-version: 1.4.2
+version: 1.5.0
 main: me.bridge.ClaudeBridge
 api-version: '1.21'
 description: Lets Claude build on the server through a GitHub repo.
@@ -11,3 +11,4 @@ commands:
 permissions:
   claudebridge.use:
     default: op
+softdepend: [FastAsyncWorldEdit, WorldEdit]

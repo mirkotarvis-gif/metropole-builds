@@ -201,7 +201,7 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
 
     // ================================================================== builds
     /** a build: header info + the raw file; blocks are read while placing so huge builds don't need memory */
-    record Build(String name, String title, int[] box, List<String> pal, long count, byte[] gz) { }
+    public record Build(String name, String title, int[] box, List<String> pal, long count, byte[] gz) { }
     private static BufferedReader reader(byte[] gz) throws IOException { return new BufferedReader(new InputStreamReader(new GZIPInputStream(new ByteArrayInputStream(gz)), StandardCharsets.UTF_8), 1 << 16); }
     private Build parse(String name, byte[] gz) throws IOException {
         BufferedReader r = reader(gz);
@@ -218,11 +218,11 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
         return new Build(name, title, box, pal, count, gz);
     }
     /** walks the block lines of a build file a few at a time */
-    static final class Cursor {
+    public static final class Cursor {
         final BufferedReader r; String[] t; int ti, x, y, z, cnt, id; boolean skip; boolean done;
-        Cursor(byte[] gz) throws IOException { r = reader(gz); String l; while ((l = r.readLine()) != null && !l.equals("blocks")) { } }
+        public Cursor(byte[] gz) throws IOException { r = reader(gz); String l; while ((l = r.readLine()) != null && !l.equals("blocks")) { } }
         /** next block as {x,y,z,id}, or null when finished */
-        int[] next() throws IOException {
+        public int[] next() throws IOException {
             while (true) {
                 if (cnt > 0) { cnt--; int yy = y++; if (skip) continue; return new int[]{x, yy, z, id}; }
                 if (t != null && ti < t.length) {
@@ -271,6 +271,7 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
         }
     }
     private final Deque<Undo> undos = new ArrayDeque<>();
+    private boolean fastNext;
     private void place(CommandSender s, World w, Build b) {
         if (job != null) { msg(s, "§cBusy with " + jobName + ". §f/claude stop first."); return; }
         BlockData[] pal = new BlockData[b.pal().size()];
@@ -279,6 +280,13 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
             try { pal[i] = Bukkit.createBlockData(id); }
             catch (Throwable e) { String alt = Fixer.rename(id); try { if (alt == null) throw e; pal[i] = Bukkit.createBlockData(alt); } catch (Throwable e2) { unknown.add(st); getLogger().warning("Unknown block " + st); } } }
         if (!unknown.isEmpty()) msg(s, "§c" + unknown.size() + " block types don't exist on this server and will be skipped: §7" + String.join(", ", unknown.subList(0, Math.min(8, unknown.size()))));
+        if (fastNext && FastPaste.available()) {
+            fastNext = false; jobName = "fast build " + b.name(); job = Bukkit.getScheduler().runTaskTimer(this, () -> { }, 20L, 20L);
+            msg(s, "Building §e" + b.title() + "§f with FastAsyncWorldEdit (fast mode)...");
+            FastPaste.paste(this, w, b, pal, m -> sync(() -> ops(m)), () -> { if (job != null) { job.cancel(); job = null; } });
+            return;
+        }
+        fastNext = false;
         Cursor cur;
         try { cur = new Cursor(b.gz()); } catch (IOException e) { msg(s, "§cBroken build file."); return; }
         Undo old = new Undo(); old.world = w;
@@ -387,7 +395,9 @@ public final class ClaudeBridge extends JavaPlugin implements CommandExecutor, T
             case "build" -> {
                 if (a.length < 2) { msg(s, "/claude build <name>"); return true; }
                 World w = s instanceof Player p ? p.getWorld() : Bukkit.getWorlds().get(0);
-                withBuild(s, a[1], b -> place(s, w, b));
+                boolean safe = a.length > 2 && a[2].equalsIgnoreCase("safe");
+                if (!safe && !FastPaste.available()) msg(s, "§7Tip: install FastAsyncWorldEdit and builds go many times faster.");
+                withBuild(s, a[1], b -> { fastNext = !safe; place(s, w, b); });
             }
             case "undo" -> doUndo(s);
             case "fix" -> { if (!(s instanceof Player p)) { msg(s, "In game only."); return true; } if (job != null) { msg(s, "§cBusy. /claude stop first."); return true; }
