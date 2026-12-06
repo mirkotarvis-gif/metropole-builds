@@ -12,38 +12,15 @@ For more details see https://docs.gradle.org/8.14.3/release-notes.html
 Starting a Gradle Daemon (subsequent builds will be faster)
 
 > Task :compileJava
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:519: error: <identifier> expected
-        p.sendActionBar(ChatColor.GOLD + w[0].toUpperCase(Locale.ROOT) + ChatColor.GRAY + " → " + mine.size() + " bots" + (squad != null ? " (" + squad + ")" : ""));
-                       ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:519: error: <identifier> expected
-        p.sendActionBar(ChatColor.GOLD + w[0].toUpperCase(Locale.ROOT) + ChatColor.GRAY + " → " + mine.size() + " bots" + (squad != null ? " (" + squad + ")" : ""));
-                                      ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: illegal start of type
-        if (w[0].equals("pearl") && look != null) {
-        ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: ']' expected
-        if (w[0].equals("pearl") && look != null) {
-              ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: invalid method declaration; return type required
-        if (w[0].equals("pearl") && look != null) {
-                 ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: illegal start of type
-        if (w[0].equals("pearl") && look != null) {
-                        ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:526: error: unnamed classes are a preview feature and are disabled by default.
-    final NamespacedKey HORN = new NamespacedKey(this, "pearl_horn"), HORN_SQ = new NamespacedKey(this, "pearl_horn_squad");
-          ^
-  (use --enable-preview to enable unnamed classes)
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:642: error: class, interface, enum, or record expected
-}
-^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:1: error: unnamed class should not have package declaration
-package me.cosmic.fake;
-^
-9 errors
+/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/Bot.java:70: error: variable glanceUntil is already defined in class Bot
+    final int react = 3 + pr.nextInt(26); long glanceUntil; Location glance;
+                                               ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+1 error
 
 > Task :compileJava FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796554767360.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796554819717.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/metropole-builds/metropole-builds/build/reports/problems/problems-report.html
 
@@ -52,35 +29,12 @@ FAILURE: Build failed with an exception.
 * What went wrong:
 Execution failed for task ':compileJava'.
 > Compilation failed; see the compiler output below.
-  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:526: error: unnamed classes are a preview feature and are disabled by default.
-      final NamespacedKey HORN = new NamespacedKey(this, "pearl_horn"), HORN_SQ = new NamespacedKey(this, "pearl_horn_squad");
-            ^
-    (use --enable-preview to enable unnamed classes)
-  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:642: error: class, interface, enum, or record expected
-  }
-  ^
-  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: illegal start of type
-          if (w[0].equals("pearl") && look != null) {
-          ^
-  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: illegal start of type
-          if (w[0].equals("pearl") && look != null) {
-                          ^
-  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:1: error: unnamed class should not have package declaration
-  package me.cosmic.fake;
-  ^
-  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: invalid method declaration; return type required
-          if (w[0].equals("pearl") && look != null) {
-                   ^
-  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:519: error: <identifier> expected
-          p.sendActionBar(ChatColor.GOLD + w[0].toUpperCase(Locale.ROOT) + ChatColor.GRAY + " → " + mine.size() + " bots" + (squad != null ? " (" + squad + ")" : ""));
-                         ^
-  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:519: error: <identifier> expected
-          p.sendActionBar(ChatColor.GOLD + w[0].toUpperCase(Locale.ROOT) + ChatColor.GRAY + " → " + mine.size() + " bots" + (squad != null ? " (" + squad + ")" : ""));
-                                        ^
-  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: ']' expected
-          if (w[0].equals("pearl") && look != null) {
-                ^
-  9 errors
+  Note: Recompile with -Xlint:deprecation for details.
+  Note: Some input files use or override a deprecated API.
+  /home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/Bot.java:70: error: variable glanceUntil is already defined in class Bot
+      final int react = 3 + pr.nextInt(26); long glanceUntil; Location glance;
+                                                 ^
+  1 error
 
 * Try:
 > Check your code and dependencies to fix the compilation error(s)
@@ -121,35 +75,12 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':compile
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler output below.
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:526: error: unnamed classes are a preview feature and are disabled by default.
-    final NamespacedKey HORN = new NamespacedKey(this, "pearl_horn"), HORN_SQ = new NamespacedKey(this, "pearl_horn_squad");
-          ^
-  (use --enable-preview to enable unnamed classes)
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:642: error: class, interface, enum, or record expected
-}
-^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: illegal start of type
-        if (w[0].equals("pearl") && look != null) {
-        ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: illegal start of type
-        if (w[0].equals("pearl") && look != null) {
-                        ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:1: error: unnamed class should not have package declaration
-package me.cosmic.fake;
-^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: invalid method declaration; return type required
-        if (w[0].equals("pearl") && look != null) {
-                 ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:519: error: <identifier> expected
-        p.sendActionBar(ChatColor.GOLD + w[0].toUpperCase(Locale.ROOT) + ChatColor.GRAY + " → " + mine.size() + " bots" + (squad != null ? " (" + squad + ")" : ""));
-                       ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:519: error: <identifier> expected
-        p.sendActionBar(ChatColor.GOLD + w[0].toUpperCase(Locale.ROOT) + ChatColor.GRAY + " → " + mine.size() + " bots" + (squad != null ? " (" + squad + ")" : ""));
-                                      ^
-/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/CosmicBots.java:520: error: ']' expected
-        if (w[0].equals("pearl") && look != null) {
-              ^
-9 errors
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use or override a deprecated API.
+/home/runner/work/metropole-builds/metropole-builds/src/main/java/me/cosmic/fake/Bot.java:70: error: variable glanceUntil is already defined in class Bot
+    final int react = 3 + pr.nextInt(26); long glanceUntil; Location glance;
+                                               ^
+1 error
 	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:89)
 	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:50)
 	at org.gradle.api.internal.tasks.compile.NormalizingJavaCompiler.delegateAndHandleErrors(NormalizingJavaCompiler.java:98)
@@ -302,5 +233,5 @@ package me.cosmic.fake;
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 14s
+BUILD FAILED in 22s
 1 actionable task: 1 executed
