@@ -28,7 +28,7 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
         }
         if (!pl.allowed(s)) { s.sendMessage(R + "You can't use bot commands."); return true; }
         if (a.length > 0 && a[0].equalsIgnoreCase("reload")) pl.loadAllowed();
-        if (a.length == 0) { help(s); return true; }
+        if (a.length == 0) { if (s instanceof Player pp && pl.allowed(s)) pl.panel.main(pp); else help(s); return true; }
         if (a[0].equalsIgnoreCase("bot-management") && a.length > 1) a = Arrays.copyOfRange(a, 1, a.length);
         try {
             switch (a[0].toLowerCase(Locale.ROOT)) {
@@ -145,7 +145,7 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                 case "attack" -> { Bot b = need(s, a, 1); Entity t = entity(a[2]); if (b == null) return true; if (t == null) { s.sendMessage(R + "No target " + a[2]); return true; } b.forced = t.getUniqueId(); s.sendMessage(G + b.name + " attacks " + a[2]); }
                 case "stop-attack" -> { Bot b = need(s, a, 1); if (b != null) { b.forced = null; b.revenge = null; s.sendMessage(G + b.name + " stopped attacking"); } }
                 case "target", "targets" -> target(s, a);
-                case "gui", "menu" -> { if (s instanceof Player p) pl.gui.open(p, 0); else s.sendMessage(R + "Players only"); }
+                case "gui", "menu", "panel" -> { if (s instanceof Player p) pl.panel.main(p); else s.sendMessage(R + "Players only"); }
                 case "style", "styles" -> style(s, a);
                 case "war" -> war(s, a);
                 case "graveyard" -> {
@@ -159,7 +159,7 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                 case "create-kit", "delete-kit", "kits", "give-kit", "give-kit-near", "give-kit-near-random" -> kit(s, a, 0);
                 case "kit" -> kit(s, a, 1);
                 case "path" -> path(s, a);
-                case "settings" -> settings(s, a);
+                case "settings" -> { if (a.length == 1 && s instanceof Player sp) pl.gui.open(sp, 0); else settings(s, a); }
                 default -> help(s);
             }
         } catch (ArrayIndexOutOfBoundsException e) { s.sendMessage(R + "Missing arguments. /pvpbot for help"); }

@@ -28,7 +28,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
     UUID leaderHit(UUID p) { Object[] o = lastHit.get(p); return o == null || ticks - (long) o[1] > 200 ? null : (UUID) o[0]; }
     int thinkEvery = 1; boolean saveSoon; final Map<UUID, List<Bot>> squads = new HashMap<>();
     int spawnGen;
-    Store store; Brain brain; PvpCmd pvp; SettingsGui gui;
+    Store store; Brain brain; PvpCmd pvp; SettingsGui gui; Panel panel;
     /** names of bots that died: never used again */
     final Set<String> graveyard = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     long ticks;
@@ -37,7 +37,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
     @Override public void onEnable() {
         store = new Store(getDataFolder()); store.load(); store.saveAll();
         loadAllowed();
-        brain = new Brain(this); pvp = new PvpCmd(this); gui = new SettingsGui(store);
+        brain = new Brain(this); pvp = new PvpCmd(this); gui = new SettingsGui(store); panel = new Panel(this); getServer().getPluginManager().registerEvents(panel, this);
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(gui, this);
         try { File g = new File(getDataFolder(), "graveyard.txt"); if (g.exists()) for (String l : java.nio.file.Files.readAllLines(g.toPath())) if (!l.isBlank()) graveyard.add(l.trim()); } catch (Exception ignored) {}
