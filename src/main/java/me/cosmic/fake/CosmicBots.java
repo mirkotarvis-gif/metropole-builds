@@ -447,6 +447,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         e.setCancelled(true);
         Bukkit.getScheduler().runTask(this, () -> spoken(p, text));
     }
+    final Random rnd2 = new Random();
     void order(Player p, String[] w, String squad) {
         List<Bot> mine = new ArrayList<>(); for (Bot b : bots.values()) if (p.getName().equalsIgnoreCase(b.leader) && b.p.isOnline() && (squad == null || b.squad != null && b.squad.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "").equals(squad.replaceAll("[^a-z0-9]", "")))) mine.add(b);
         if (mine.isEmpty()) { p.sendActionBar(ChatColor.RED + "No bots follow you" + (squad != null ? " in " + squad : "")); return; }
@@ -457,7 +458,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         for (Bot b : mine) b.tgtNext = 0;
         mine.sort(Comparator.comparing(x -> x.name)); for (int i = 0; i < mine.size(); i++) { mine.get(i).lineIdx = i; mine.get(i).lineN = mine.size(); }
         for (Bot b : mine) {
-            switch (w[0]) {
+            Runnable apply = () -> { if (!b.p.isOnline()) return; switch (w[0]) {
                 case "attack", "charge", "kill", "surround", "push" -> {
                     b.mode = null; b.targets.clear(); b.forced = null;
                     if (!rest.isEmpty()) {
@@ -511,6 +512,9 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 case "calm" -> b.rage = false;
                 case "rage" -> { b.rage = true; b.mode = null; }
             }
+            }; };
+            long dly = (w[0].equals("hide") || w[0].equals("vanish") || w[0].equals("appear") || w[0].equals("show")) ? 0 : b.react + rnd2.nextInt(12);
+            if (dly <= 0) apply.run(); else Bukkit.getScheduler().runTaskLater(this, apply, dly);
         }
         p.sendActionBar(ChatColor.GOLD + w[0].toUpperCase(Locale.ROOT) + ChatColor.GRAY + " → " + mine.size() + " bots" + (squad != null ? " (" + squad + ")" : ""));
         if (w[0].equals("pearl") && look != null) {

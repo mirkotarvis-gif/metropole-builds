@@ -66,6 +66,8 @@ final class Bot {
     boolean hidden, walkOnly, rage; Location stuckPos; long stuckChk; int lineIdx, lineN = 1; Location hideFrom, digSpot; long digNext;
     LivingEntity tgtCache; long tgtNext; int lod; String kit;
     final int pick = pr.nextInt(4);                 // 0 nearest, 1 weakest, 2 sticks to one target, 3 protects the leader first
+    final double slack = 0.6 + pr.nextDouble() * 1.8, drift = pr.nextDouble() * 1000, lazy = pr.nextDouble();
+    final int react = 3 + pr.nextInt(26); long glanceUntil; Location glance;
     final double brave = pr.nextDouble(), flank = (pr.nextDouble() - 0.5) * 2.4, hpBail = 0.25 + pr.nextDouble() * 0.3;
     LivingEntity sticky;
     int wtapTicks; LivingEntity lastFoe; long lastFoeAt; Location killSpot, lookGoal;

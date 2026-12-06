@@ -94,6 +94,11 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                 case "squad", "make-squad" -> {
                     if (!(s instanceof Player p) || a.length < 2) { s.sendMessage(R + "/pvpbot squad <name> <count|all> [leader]  |  /pvpbot squad <name> tp"); return true; }
                     String name = a[1];
+                    if (a.length > 2 && (a[2].equalsIgnoreCase("delete") || a[2].equalsIgnoreCase("disband"))) {   // /pb squad <name> delete [bots]
+                        boolean kill = a.length > 3 && a[3].equalsIgnoreCase("bots"); int n = 0;
+                        for (Bot b : new ArrayList<>(pl.bots.values())) if (name.equalsIgnoreCase(b.squad)) { n++; if (kill) pl.remove(b, "Squad deleted"); else { b.squad = null; b.leader = null; b.mode = null; b.targets.clear(); b.forced = null; } }
+                        s.sendMessage(n == 0 ? R + "No squad " + name : G + "Deleted squad " + W + name + G + (kill ? " and removed its " + n + " bots" : " (" + n + " bots are free now)")); pl.saveSoon = true; return true;
+                    }
                     if (a.length > 3 && a[2].equalsIgnoreCase("kit")) {   // /pb squad <name> kit <kit> [count]: give a kit to the whole squad, or to N of them
                         ItemStack[] k = st.kits.get(a[3].toLowerCase(Locale.ROOT)); if (k == null) { s.sendMessage(R + "No kit " + a[3] + ". /pb kits"); return true; }
                         int max = a.length > 4 ? Integer.parseInt(a[4]) : Integer.MAX_VALUE, n = 0;

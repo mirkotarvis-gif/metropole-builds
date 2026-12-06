@@ -840,12 +840,30 @@ final class Brain {
         Location L = le.getLocation(); double yaw = Math.toRadians(L.getYaw());
         double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;            // forward + right vectors
         Location slot = L.clone().add((rx * b.offRight - fx * b.offBack) * b.spread, 0, (rz * b.offRight - fz * b.offBack) * b.spread);
+        if (st.b("personalities")) slot.add(Math.sin((now + b.drift) / 90.0) * 0.9, 0, Math.cos((now + b.drift * 1.3) / 110.0) * 0.9);   // nobody holds a perfect spot
         double d = flat(b.p.getLocation(), slot);
         if (escape(b, slot, d, now)) { escapeStep(b, slot); return true; }
-        if (d < 0.6) { face(b, b.p.getEyeLocation().clone().add(fx * 5, 0, fz * 5), aimStep(b) * 0.5); habits(b); return true; }
-        face(b, slot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1;
-        if (d > 4) run(b, d > 10, now); else { b.p.setSprinting(false); unstick(b); }
+        double slack = st.b("personalities") ? b.slack : 0.6;
+        if (d < slack) { idle(b, now, fx, fz); habits(b); return true; }
+        face(b, slot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = d < slack + 1.5 ? 0.6f : 1;
+        double runAt = 4 + b.lazy * 6;
+        if (d > runAt) run(b, d > runAt + 6, now); else { b.p.setSprinting(false); unstick(b); }
         return true;
+    }
+    /** standing around like a player: glance at things, look around, the odd jump or crouch */
+    void idle(Bot b, long now, double fx, double fz) {
+        Player p = b.p;
+        if (b.glance == null || now >= b.glanceUntil) {
+            int r = rnd.nextInt(100); Location e = p.getEyeLocation();
+            if (r < 45) { double a = Math.atan2(fz, fx) + (rnd.nextDouble() - 0.5) * 2.2; b.glance = e.clone().add(Math.cos(a) * 6, (rnd.nextDouble() - 0.6) * 2, Math.sin(a) * 6); }
+            else if (r < 75) { Player near = null; double bd = 20; for (Player o : p.getWorld().getPlayers()) { if (o == p) continue; double dd = o.getLocation().distance(p.getLocation()); if (dd < bd && rnd.nextBoolean()) { bd = dd; near = o; } }
+                b.glance = near != null ? near.getEyeLocation() : e.clone().add(fx * 6, 0, fz * 6); }
+            else b.glance = e.clone().add((rnd.nextDouble() - 0.5) * 12, -1.5 - rnd.nextDouble() * 2, (rnd.nextDouble() - 0.5) * 12);
+            b.glanceUntil = now + 30 + rnd.nextInt(140);
+        }
+        face(b, b.glance, aimStep(b) * (0.25 + rnd.nextDouble() * 0.3));
+        if (rnd.nextInt(900) == 0 && Nms.onGround(b.nms)) b.jump = true;
+        if (rnd.nextInt(1400) == 0) { p.setSneaking(true); Bukkit.getScheduler().runTaskLater(pl, () -> p.setSneaking(false), 4 + rnd.nextInt(10)); }
     }
     /** leader orders: retreat, hold, destroy, scatter, guard */
     boolean order(Bot b, long now) {
