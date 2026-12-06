@@ -892,7 +892,7 @@ final class Brain {
                 if (g >= 0 && !p.hasCooldown(p.getInventory().getItem(g).getType())) { toHand(p, g); Nms.startUsing(b.nms, false); b.eatTicks = 34; b.lastGap = now; }
                 b.mode = null; return false;
             }
-            case "jump" -> { if (Nms.onGround(b.nms) && rnd.nextInt(3) == 0) b.jump = true; return false; }
+            case "jump" -> { int per = 8 + (int) (b.drift % 14); if (Nms.onGround(b.nms) && (now + (long) b.drift) % per == 0) b.jump = true; b.forward = 0; b.strafe = 0; return true; }
             case "look" -> { face(b, b.modeSpot, aimStep(b)); return true; }
             case "dance" -> { Nms.rotate(b.nms, (float) ((now * 25 + b.name.hashCode()) % 360), 0); if (now % 4 == 0) p.setSneaking(!p.isSneaking()); if (Nms.onGround(b.nms) && rnd.nextInt(8) == 0) b.jump = true; if (now >= b.modeUntil - 1) p.setSneaking(false); return true; }
             case "cheer" -> { if (le != null) face(b, le.getLocation().add(0, 1.6, 0), aimStep(b)); if (Nms.onGround(b.nms)) b.jump = true; if (rnd.nextInt(6) == 0) p.swingMainHand(); return true; }

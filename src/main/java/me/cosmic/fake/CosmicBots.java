@@ -500,7 +500,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 case "hide", "vanish" -> hide(b, true);
                 case "appear", "show" -> hide(b, false);
                 case "heal", "eat" -> { b.mode = "heal"; b.modeUntil = ticks + 20L * 4; }
-                case "jump" -> { b.mode = "jump"; b.modeUntil = ticks + 30; }
+                case "jump" -> { if ("jump".equals(b.mode)) b.mode = null; else { b.mode = "jump"; b.modeUntil = ticks + 20L * 600; } }
                 case "sneak", "crouch" -> b.p.setSneaking(!b.p.isSneaking());
                 case "look" -> { b.mode = "look"; b.modeSpot = look != null ? look : p.getEyeLocation().add(p.getEyeLocation().getDirection().multiply(20)); b.modeUntil = ticks + 20L * 4; }
                 case "line", "wall" -> { b.mode = "line"; b.modeUntil = until * 10; }
