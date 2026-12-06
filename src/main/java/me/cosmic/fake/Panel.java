@@ -50,7 +50,7 @@ final class Panel implements Listener {
     // ---------------- the simple screen: pick a squad on top, big buttons below
     final Map<UUID, String> sel = new HashMap<>();
     void simple(Player p) {
-        H h = new H("simple", null); make(h, 4, "Bots");
+        H h = new H("simple", null); make(h, 6, "Bot control panel");
         Map<String, int[]> sq = squads(); String cur = sel.get(p.getUniqueId());
         if (cur == null || !sq.containsKey(cur)) { cur = sq.isEmpty() ? null : sq.keySet().iterator().next(); if (cur != null) sel.put(p.getUniqueId(), cur); }
         final String c = cur;
@@ -62,7 +62,7 @@ final class Panel implements Listener {
         put(h, 8, it(Material.EGG, ChatColor.AQUA + "+ New squad", "spawns bots and makes a squad"), x -> prompt(x, "Squad name?", name -> prompt(x, "How many bots?", num -> {
             run(x, "mass-spawn " + num.trim()); sel.put(x.getUniqueId(), name.trim());
             Bukkit.getScheduler().runTaskLater(pl, () -> { run(x, "squad " + name.trim() + " " + num.trim() + " " + x.getName()); simple(x); }, 60L); })));
-        if (c == null) { put(h, 22, it(Material.BARRIER, ChatColor.GRAY + "No squad yet", "click + New squad"), x -> {}); p.openInventory(h.inv); return; }
+        if (c == null) { put(h, 13, it(Material.BARRIER, ChatColor.GRAY + "No squad yet", "click + New squad"), x -> {}); tools(h, p); p.openInventory(h.inv); return; }
         // row 2-3: big orders
         Object[][] b = {{Material.IRON_SWORD, ChatColor.RED + "Attack", "what you look at", "attack"}, {Material.LEAD, ChatColor.GREEN + "Follow", "", "follow"},
                 {Material.FEATHER, ChatColor.YELLOW + "Retreat", "", "retreat"}, {Material.COBWEB, ChatColor.WHITE + "Stay", "", "hold"},
@@ -77,11 +77,35 @@ final class Panel implements Listener {
         put(h, 23, it(Material.CHEST, ChatColor.GOLD + "Kit"), x -> kitPick(x, c));
         put(h, 24, it(Material.BLAZE_POWDER, ChatColor.RED + "Rage"), x -> { lead(x, c); pl.order(x, new String[]{"rage"}, c); });
         put(h, 25, it(Material.GOLDEN_APPLE, ChatColor.GREEN + "Heal"), x -> { lead(x, c); pl.order(x, new String[]{"heal"}, c); });
-        // row 4
-        put(h, 27, it(Material.BARRIER, ChatColor.RED + "Delete " + c, "shift-click"), null); h.act.put(27, null);
-        put(h, 35, it(Material.COMPARATOR, ChatColor.GRAY + "More..."), this::main);
+        tools(h, p);
+        put(h, 45, it(Material.BARRIER, ChatColor.RED + "Delete " + c, "shift-click"), null); h.act.put(45, null);
+        put(h, 53, it(Material.COMPARATOR, ChatColor.GRAY + "More..."), this::main);
         p.openInventory(h.inv);
     }
+
+    /** rows 4-5 of the panel: spawning, kits and the main settings */
+    void tools(H h, Player p) {
+        put(h, 27, it(Material.EGG, ChatColor.GREEN + "Spawn 10"), x -> { run(x, "mass-spawn 10"); later(x); });
+        put(h, 28, it(Material.EGG, ChatColor.GREEN + "Spawn 50"), x -> { run(x, "mass-spawn 50"); later(x); });
+        put(h, 29, it(Material.EGG, ChatColor.GREEN + "Spawn 100"), x -> { run(x, "mass-spawn 100"); later(x); });
+        put(h, 30, it(Material.WRITABLE_BOOK, ChatColor.GREEN + "Spawn ...", "type a number"), x -> prompt(x, "How many bots?", n -> { run(x, "mass-spawn " + n.trim()); later(x); }));
+        put(h, 32, it(Material.ENDER_CHEST, ChatColor.GOLD + "Save kit", "your inventory becomes a kit"), x -> prompt(x, "Kit name?", n -> { run(x, "create-kit " + n.trim()); simple(x); }));
+        put(h, 33, it(Material.CHEST, ChatColor.GOLD + "Kits", "give or delete kits"), this::kits);
+        put(h, 35, it(Material.TNT, ChatColor.RED + "Remove all bots", "shift-click"), null); h.act.put(35, null);
+        // settings row
+        int skill = num("skill");
+        put(h, 36, it(Material.RED_DYE, ChatColor.RED + "Skill -10"), x -> { run(x, "settings skill " + Math.max(0, skill - 10)); simple(x); });
+        put(h, 37, it(Material.NETHERITE_SWORD, ChatColor.WHITE + "Skill: " + ChatColor.YELLOW + skill, "how good the bots are"), x -> {});
+        put(h, 38, it(Material.LIME_DYE, ChatColor.GREEN + "Skill +10"), x -> { run(x, "settings skill " + Math.min(101, skill + 10)); simple(x); });
+        String[][] tg = {{"personalities", "Own brain per bot", "ARMOR_STAND"}, {"retreat", "Run when low", "FEATHER"}, {"pearls", "Use pearls", "ENDER_PEARL"},
+                         {"friendly-fire", "Hit own team", "FLINT_AND_STEEL"}, {"human-aim", "Human-like aim", "SPYGLASS"}};
+        for (int i = 0; i < tg.length; i++) { String k = tg[i][0]; boolean on = flag(k);
+            put(h, 39 + i, it(Material.valueOf(tg[i][2]), (on ? ChatColor.GREEN + "ON  " : ChatColor.RED + "OFF ") + ChatColor.WHITE + tg[i][1], "click to switch"), x -> { run(x, "settings " + k + " " + (on ? "off" : "on")); simple(x); }); }
+        put(h, 44, it(Material.REDSTONE_TORCH, ChatColor.WHITE + "All settings"), x -> pl.gui.open(x, 0));
+    }
+    void later(Player p) { Bukkit.getScheduler().runTaskLater(pl, () -> { if (p.getOpenInventory().getTopInventory().getHolder() instanceof H) simple(p); }, 40L); }
+    boolean flag(String k) { Object v = pl.store.set.get(k); return v instanceof Boolean b && b; }
+    int num(String k) { Object v = pl.store.set.get(k); return v instanceof Number n ? n.intValue() : 0; }
 
     // ---------------- main screen
     void main(Player p) {
@@ -145,7 +169,7 @@ final class Panel implements Listener {
         H h = new H("kits", null); make(h, 4, "Kits");
         put(h, 4, it(Material.WRITABLE_BOOK, ChatColor.GREEN + "Save my inventory as a kit", "type a name"), x -> prompt(x, "Kit name?", s -> run(x, "create-kit " + s.trim())));
         int slot = 9; for (String k : new TreeSet<>(pl.store.kits.keySet())) { if (slot > 26) break; put(h, slot++, it(Material.CHEST, ChatColor.GOLD + k, "shift-click to delete"), x -> {}); }
-        put(h, 27, it(Material.ARROW, ChatColor.WHITE + "Back"), this::main);
+        put(h, 27, it(Material.ARROW, ChatColor.WHITE + "Back"), this::simple);
         p.openInventory(h.inv);
     }
     void kitPick(Player p, String sq) {
@@ -162,7 +186,8 @@ final class Panel implements Listener {
         if (!(e.getInventory().getHolder() instanceof H h) || !(e.getWhoClicked() instanceof Player p)) return;
         e.setCancelled(true); if (e.getClickedInventory() != e.getView().getTopInventory()) return;
         int s = e.getRawSlot();
-        if (h.screen.equals("simple") && s == 27) { if (!e.isShiftClick()) { p.sendMessage(ChatColor.RED + "Shift-click to delete"); return; } String c = sel.get(p.getUniqueId()); if (c != null) run(p, "squad " + c + " delete bots"); sel.remove(p.getUniqueId()); simple(p); return; }
+        if (h.screen.equals("simple") && s == 45) { if (!e.isShiftClick()) { p.sendMessage(ChatColor.RED + "Shift-click to delete"); return; } String c = sel.get(p.getUniqueId()); if (c != null) run(p, "squad " + c + " delete bots"); sel.remove(p.getUniqueId()); simple(p); return; }
+        if (h.screen.equals("simple") && s == 35) { if (e.isShiftClick()) { run(p, "removeall"); simple(p); } else p.sendMessage(ChatColor.RED + "Shift-click to remove every bot"); return; }
         if (h.screen.equals("main") && s == 44) { if (e.isShiftClick()) { run(p, "removeall"); p.closeInventory(); } else p.sendMessage(ChatColor.RED + "Shift-click to remove every bot"); return; }
         if (h.screen.equals("squad") && (s == 52 || s == 53)) { if (!e.isShiftClick()) { p.sendMessage(ChatColor.RED + "Shift-click to confirm"); return; } run(p, "squad " + h.squad + " delete" + (s == 53 ? " bots" : "")); main(p); return; }
         if (h.screen.equals("kits") && e.isShiftClick() && s >= 9 && s <= 26) { ItemStack i = e.getCurrentItem(); if (i != null && i.getType() == Material.CHEST) { run(p, "delete-kit " + ChatColor.stripColor(i.getItemMeta().getDisplayName())); kits(p); } return; }
