@@ -906,7 +906,15 @@ final class Brain {
                 else face(b, p.getEyeLocation().add(fx * 10, 0, fz * 10), aimStep(b));
                 return true;
             }
-            case "hold" -> { if (b.modeSpot == null) b.modeSpot = p.getLocation(); double d = flat(p.getLocation(), b.modeSpot); if (d > 1) { face(b, b.modeSpot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = 1; unstick(b); } return false; }
+            case "hold" -> {   // stay put: only fight someone who comes right up to them, never follow the leader
+                if (b.modeSpot == null) b.modeSpot = p.getLocation();
+                LivingEntity t = st.b("combat") ? target(b, now) : null;
+                if (t != null && dist(p, t) < 5 && flat(p.getLocation(), b.modeSpot) < 6) { b.curTarget = t.getUniqueId(); fight(b, t, now); return true; }
+                double d = flat(p.getLocation(), b.modeSpot);
+                if (d > 1) { face(b, b.modeSpot.clone().add(0, 1.6, 0), aimStep(b)); b.forward = d > 3 ? 1 : 0.5f; unstick(b); }
+                else { Location e = p.getEyeLocation(); double yaw = Math.toRadians(e.getYaw()); idle(b, now, -Math.sin(yaw), Math.cos(yaw)); }
+                return true;
+            }
             case "scatter" -> {
                 if (b.modeSpot == null) { double a = rnd.nextDouble() * Math.PI * 2; b.modeSpot = p.getLocation().add(Math.cos(a) * 30, 0, Math.sin(a) * 30); }
                 face(b, b.modeSpot.clone().add(0, 1.6, 0), aimStep(b) * 2); b.forward = 1; run(b, true, now); return true;

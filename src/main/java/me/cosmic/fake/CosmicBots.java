@@ -477,7 +477,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 case "destroy" -> { b.mode = "destroy"; b.digSpot = null; b.modeSpot = look != null ? look : p.getLocation(); b.modeUntil = until; b.targets.clear(); b.forced = null; }
                 case "retreat", "fall", "back" -> { b.mode = "retreat"; b.modeUntil = ticks + 20L * 30; b.targets.clear(); b.forced = null; b.revenge = null; }
                 case "follow", "form", "regroup", "come", "here" -> { b.mode = null; b.targets.clear(); b.forced = null; b.revenge = null; }
-                case "stop", "hold", "stay", "freeze" -> { b.mode = "hold"; b.modeSpot = b.p.getLocation(); b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
+                case "stop", "hold", "stay", "freeze" -> { b.mode = "hold"; b.modeSpot = b.p.getLocation(); b.modeUntil = Long.MAX_VALUE / 4; b.targets.clear(); b.forced = null; }
                 case "scatter" -> { b.mode = "scatter"; b.modeSpot = null; b.modeUntil = ticks + 20L * 8; }
                 case "guard", "defend", "protect" -> { b.mode = "guard"; b.modeUntil = until * 10; b.targets.clear(); b.forced = null; }
                 case "spread" -> b.spread = Math.min(4, b.spread * 1.5);

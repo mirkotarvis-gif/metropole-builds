@@ -122,7 +122,7 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
                     if (list.size() > count) list = new ArrayList<>(list.subList(0, count));
                     int have = 0; for (Bot b : pl.bots.values()) if (name.equalsIgnoreCase(b.squad)) have++;
                     int total = have + list.size(), cols = Math.max(1, (int) Math.ceil(Math.sqrt(total * 1.5)));
-                    for (int i = 0; i < list.size(); i++) { Bot b = list.get(i); int k = have + i; b.squad = name; b.leader = leader; b.offRight = (k % cols - (cols - 1) / 2.0) * 2; b.offBack = 3 + (k / cols) * 2; b.mode = null; }
+                    for (int i = 0; i < list.size(); i++) { Bot b = list.get(i); int k = have + i; b.squad = name; b.leader = leader; b.offRight = (k % cols - (cols - 1) / 2.0) * 2; b.offBack = 3 + (k / cols) * 2; b.mode = "hold"; b.modeSpot = null; b.modeUntil = Long.MAX_VALUE / 4; b.targets.clear(); b.forced = null; }
                     s.sendMessage(G + "Added " + list.size() + " bots to " + W + name + G + " (" + total + " total), leader " + W + leader);
                 }
                 case "hide", "show" -> {
