@@ -210,8 +210,8 @@ final class Brain {
             if (st.b("cobwebs") && d < 3.5) cobweb(b, t, now);
             Vector away = p.getLocation().toVector().subtract(t.getLocation().toVector()).setY(0);
             if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
-            if (st.b("glance-back") && !god(b) && now >= b.nextGlance) { b.glanceUntil = now + 4 + rnd.nextInt(4); b.nextGlance = now + 18 + rnd.nextInt(25); }
-            if (now < b.glanceUntil) face(b, t.getEyeLocation(), aimStep(b) * 2);
+            if (st.b("glance-back") && !god(b) && now >= b.nextGlance) { b.idleUntil = now + 4 + rnd.nextInt(4); b.nextGlance = now + 18 + rnd.nextInt(25); }
+            if (now < b.idleUntil) face(b, t.getEyeLocation(), aimStep(b) * 2);
             else face(b, p.getLocation().clone().add(away.normalize().multiply(5)).add(0, 1.6, 0), aimStep(b) * 2);
             run(b, true, now);
             if (st.b("auto-shield") && d < 4) shield(b, now, 20);
@@ -853,15 +853,15 @@ final class Brain {
     /** standing around like a player: glance at things, look around, the odd jump or crouch */
     void idle(Bot b, long now, double fx, double fz) {
         Player p = b.p;
-        if (b.glance == null || now >= b.glanceUntil) {
+        if (b.idleLook == null || now >= b.idleUntil) {
             int r = rnd.nextInt(100); Location e = p.getEyeLocation();
-            if (r < 45) { double a = Math.atan2(fz, fx) + (rnd.nextDouble() - 0.5) * 2.2; b.glance = e.clone().add(Math.cos(a) * 6, (rnd.nextDouble() - 0.6) * 2, Math.sin(a) * 6); }
+            if (r < 45) { double a = Math.atan2(fz, fx) + (rnd.nextDouble() - 0.5) * 2.2; b.idleLook = e.clone().add(Math.cos(a) * 6, (rnd.nextDouble() - 0.6) * 2, Math.sin(a) * 6); }
             else if (r < 75) { Player near = null; double bd = 20; for (Player o : p.getWorld().getPlayers()) { if (o == p) continue; double dd = o.getLocation().distance(p.getLocation()); if (dd < bd && rnd.nextBoolean()) { bd = dd; near = o; } }
-                b.glance = near != null ? near.getEyeLocation() : e.clone().add(fx * 6, 0, fz * 6); }
-            else b.glance = e.clone().add((rnd.nextDouble() - 0.5) * 12, -1.5 - rnd.nextDouble() * 2, (rnd.nextDouble() - 0.5) * 12);
-            b.glanceUntil = now + 30 + rnd.nextInt(140);
+                b.idleLook = near != null ? near.getEyeLocation() : e.clone().add(fx * 6, 0, fz * 6); }
+            else b.idleLook = e.clone().add((rnd.nextDouble() - 0.5) * 12, -1.5 - rnd.nextDouble() * 2, (rnd.nextDouble() - 0.5) * 12);
+            b.idleUntil = now + 30 + rnd.nextInt(140);
         }
-        face(b, b.glance, aimStep(b) * (0.25 + rnd.nextDouble() * 0.3));
+        face(b, b.idleLook, aimStep(b) * (0.25 + rnd.nextDouble() * 0.3));
         if (rnd.nextInt(900) == 0 && Nms.onGround(b.nms)) b.jump = true;
         if (rnd.nextInt(1400) == 0) { p.setSneaking(true); Bukkit.getScheduler().runTaskLater(pl, () -> p.setSneaking(false), 4 + rnd.nextInt(10)); }
     }
