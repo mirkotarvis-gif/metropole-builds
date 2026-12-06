@@ -512,7 +512,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 case "calm" -> b.rage = false;
                 case "rage" -> { b.rage = true; b.mode = null; }
             }
-            }; };
+            };
             long dly = (w[0].equals("hide") || w[0].equals("vanish") || w[0].equals("appear") || w[0].equals("show")) ? 0 : b.react + rnd2.nextInt(12);
             if (dly <= 0) apply.run(); else Bukkit.getScheduler().runTaskLater(this, apply, dly);
         }
