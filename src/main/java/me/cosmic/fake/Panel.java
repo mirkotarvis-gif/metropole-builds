@@ -70,7 +70,7 @@ final class Panel implements Listener {
                 {Material.TNT, ChatColor.DARK_RED + "Destroy", "where you look", "destroy"}};
         for (int i = 0; i < b.length; i++) { Object[] o = b[i]; String w = (String) o[3];
             put(h, 10 + i, it((Material) o[0], (String) o[1], (String) o[2]), x -> { lead(x, c); x.closeInventory(); pl.order(x, new String[]{w}, c); }); }
-        put(h, 26, it(Material.ENDER_EYE, ChatColor.AQUA + "Look at me", "stand still and stare at you", "or say: watch <player>"), x -> { lead(x, c); pl.order(x, new String[]{"watch"}, c); });
+        put(h, 26, it(Material.ENDER_EYE, ChatColor.AQUA + "Look at me", "left: stare at you", "right: pick who they stare at"), x -> { lead(x, c); pl.order(x, new String[]{"watch"}, c); });
         put(h, 17, it(Material.RABBIT_FOOT, ChatColor.GREEN + "Jump", "jump in place, each at its own pace", "click again to stop"), x -> { lead(x, c); pl.order(x, new String[]{"jump"}, c); });
         put(h, 19, it(Material.ENDER_PEARL, ChatColor.LIGHT_PURPLE + "Bring here", "teleport to you"), x -> { lead(x, c); run(x, "squad " + c + " tp"); });
         put(h, 20, it(Material.GLASS, ChatColor.GRAY + "Hide"), x -> run(x, "hide " + c));
@@ -194,6 +194,11 @@ final class Panel implements Listener {
         if (h.screen.equals("squad") && (s == 52 || s == 53)) { if (!e.isShiftClick()) { p.sendMessage(ChatColor.RED + "Shift-click to confirm"); return; } run(p, "squad " + h.squad + " delete" + (s == 53 ? " bots" : "")); main(p); return; }
         if (h.screen.equals("kits") && e.isShiftClick() && s >= 9 && s <= 26) { ItemStack i = e.getCurrentItem(); if (i != null && i.getType() == Material.CHEST) { run(p, "delete-kit " + ChatColor.stripColor(i.getItemMeta().getDisplayName())); kits(p); } return; }
         if (h.screen.equals("kitpick") && e.isRightClick() && s >= 9 && s <= 26) { ItemStack i = e.getCurrentItem(); if (i != null && i.getType() == Material.CHEST) { String k = ChatColor.stripColor(i.getItemMeta().getDisplayName()); prompt(p, "How many bots get " + k + "?", n -> run(p, "squad " + h.squad + " kit " + k + " " + n.trim())); } return; }
+        if (e.isRightClick() && e.getCurrentItem() != null && e.getCurrentItem().getType() == Material.ENDER_EYE) {
+            String c = sel.get(p.getUniqueId());
+            prompt(p, "Who should they look at? Type a player name", n -> { lead(p, c); pl.order(p, new String[]{"watch", n.trim()}, c); });
+            return;
+        }
         Consumer<Player> a = h.act.get(s); if (a != null) a.accept(p);
     }
     @EventHandler public void drag(InventoryDragEvent e) { if (e.getInventory().getHolder() instanceof H) e.setCancelled(true); }

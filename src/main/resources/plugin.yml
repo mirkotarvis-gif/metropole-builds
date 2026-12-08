@@ -1,5 +1,5 @@
 name: CosmicBots
-version: 2.23.0
+version: 2.23.1
 main: me.cosmic.fake.CosmicBots
 api-version: '1.21'
 softdepend: [voicechat]
