@@ -369,7 +369,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         }, 20L);
     }
     // ================================================================ leader orders in chat (hidden)
-    static final Set<String> ORDERS = Set.of("attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "regroup", "stop", "hold", "scatter", "guard", "defend", "protect", "spread", "tighten", "pearl", "wind", "formation", "rows", "row", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage");
+    static final Set<String> ORDERS = Set.of("attack", "charge", "kill", "destroy", "retreat", "fall", "back", "follow", "form", "regroup", "stop", "hold", "scatter", "guard", "defend", "protect", "spread", "tighten", "pearl", "wind", "formation", "rows", "row", "go", "move", "there", "come", "here", "stay", "freeze", "hide", "vanish", "appear", "show", "heal", "eat", "jump", "sneak", "crouch", "look", "line", "wall", "surround", "dance", "cheer", "push", "mine", "dig", "sprint", "walk", "calm", "rage", "watch", "stare");
     static final Map<String, String> NUM = new HashMap<>();
     static { String[] n = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"};
         for (int i = 1; i < n.length; i++) NUM.put(n[i], "" + i); NUM.put("thirty", "30"); NUM.put("forty", "40"); NUM.put("fifty", "50"); NUM.put("for", "4"); NUM.put("to", "2"); NUM.put("too", "2"); }
@@ -416,6 +416,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
         {"calm", "calm", "chill", "relax", "easy", "careful"},
         {"walk", "walk", "slow down", "quiet", "quietly", "sneaky"},
         {"sprint", "sprint", "hurry", "faster", "run fast", "speed up", "quick"},
+        {"watch", "watch", "stare", "stare at", "look at me", "watch me", "look at him", "eyes on me"},
         {"look", "look", "look at", "eyes on", "face"},
         {"jump", "jump"}, {"dance", "dance", "party"}, {"cheer", "cheer", "celebrate", "salute", "we won", "victory"},
         {"sneak", "sneak", "crouch", "shift"},
@@ -502,6 +503,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
                 case "heal", "eat" -> { b.mode = "heal"; b.modeUntil = ticks + 20L * 4; }
                 case "jump" -> { if ("jump".equals(b.mode)) b.mode = null; else { b.mode = "jump"; b.modeUntil = ticks + 20L * 600; } }
                 case "sneak", "crouch" -> b.p.setSneaking(!b.p.isSneaking());
+                case "watch", "stare" -> { Player o = rest.isEmpty() ? null : findPlayer(rest); if (o == null && w.length > 1) o = findPlayer(w[w.length - 1]); b.watch = (o != null ? o : p).getName(); b.mode = "watch"; b.modeSpot = b.p.getLocation(); b.modeUntil = Long.MAX_VALUE / 4; b.targets.clear(); b.forced = null; }
                 case "look" -> { b.mode = "look"; b.modeSpot = look != null ? look : p.getEyeLocation().add(p.getEyeLocation().getDirection().multiply(20)); b.modeUntil = ticks + 20L * 4; }
                 case "line", "wall" -> { b.mode = "line"; b.modeUntil = until * 10; }
                 case "dance" -> { b.mode = "dance"; b.modeUntil = ticks + 20L * 6; }

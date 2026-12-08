@@ -70,6 +70,7 @@ final class Panel implements Listener {
                 {Material.TNT, ChatColor.DARK_RED + "Destroy", "where you look", "destroy"}};
         for (int i = 0; i < b.length; i++) { Object[] o = b[i]; String w = (String) o[3];
             put(h, 10 + i, it((Material) o[0], (String) o[1], (String) o[2]), x -> { lead(x, c); x.closeInventory(); pl.order(x, new String[]{w}, c); }); }
+        put(h, 26, it(Material.ENDER_EYE, ChatColor.AQUA + "Look at me", "stand still and stare at you", "or say: watch <player>"), x -> { lead(x, c); pl.order(x, new String[]{"watch"}, c); });
         put(h, 17, it(Material.RABBIT_FOOT, ChatColor.GREEN + "Jump", "jump in place, each at its own pace", "click again to stop"), x -> { lead(x, c); pl.order(x, new String[]{"jump"}, c); });
         put(h, 19, it(Material.ENDER_PEARL, ChatColor.LIGHT_PURPLE + "Bring here", "teleport to you"), x -> { lead(x, c); run(x, "squad " + c + " tp"); });
         put(h, 20, it(Material.GLASS, ChatColor.GRAY + "Hide"), x -> run(x, "hide " + c));

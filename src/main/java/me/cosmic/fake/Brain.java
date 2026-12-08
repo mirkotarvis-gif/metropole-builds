@@ -906,6 +906,12 @@ final class Brain {
                 else face(b, p.getEyeLocation().add(fx * 10, 0, fz * 10), aimStep(b));
                 return true;
             }
+            case "watch" -> {   // stand still and keep eyes on one player
+                Player w = b.watch == null ? null : org.bukkit.Bukkit.getPlayerExact(b.watch);
+                b.forward = 0; b.strafe = 0; b.jump = false;
+                if (w != null && w.getWorld() == p.getWorld()) face(b, w.getEyeLocation(), aimStep(b) * 3);
+                return true;
+            }
             case "hold" -> {   // stay put: only fight someone who comes right up to them, never follow the leader
                 if (b.modeSpot == null) b.modeSpot = p.getLocation();
                 LivingEntity t = st.b("combat") ? target(b, now) : null;
