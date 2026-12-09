@@ -214,7 +214,7 @@ final class Brain {
             if (now < b.idleUntil) face(b, t.getEyeLocation(), aimStep(b) * 2);
             else face(b, p.getLocation().clone().add(away.normalize().multiply(5)).add(0, 1.6, 0), aimStep(b) * 2);
             run(b, true, now);
-            if (st.b("auto-shield") && d < 4) shield(b, now, 20);
+            if (st.b("auto-shield") && d < 3.3 && t instanceof Player rp && facing(rp, p) && rp.getAttackCooldown() > 0.9f) shield(b, now, 10);
             return;
         }
         // pick a fighting style
@@ -281,13 +281,18 @@ final class Brain {
         aim(b, t, now);
         // shields: block an incoming swing, a falling mace, or when low
         if ((hasOff(p, Material.SHIELD) || (st.b("auto-shield") && has(p.getInventory(), Material.SHIELD))) && p.getCooldown(Material.SHIELD) == 0) {
-            boolean danger = t instanceof Player o && d < range + 0.5 && o.getAttackCooldown() > 0.9f && roll(20 + b.style.shield);
+            // only block when the enemy can actually hit us: in their reach, looking at us, swing charged
+            boolean canHitMe = t instanceof Player o && d <= 3.3 && facing(o, p) && o.getAttackCooldown() > 0.9f;
             boolean maceDrop = st.b("shield-mace") && t instanceof Player o2 && o2.getInventory().getItemInMainHand().getType() == Material.MACE && !o2.isOnGround() && vel(b, t).getY() < -0.1 && t.getLocation().getY() > p.getLocation().getY() + 1.5;
-            boolean low = st.b("auto-shield") && p.getHealth() < maxHp(p) * 0.4;
-            if ((danger || maceDrop || low) && !b.blocking) shield(b, now, st.i("shield-hold-ticks"));
+            boolean low = p.getHealth() < maxHp(p) * 0.4;
+            if (!b.blocking && now >= b.shieldNext && (canHitMe || maceDrop)) {
+                b.shieldNext = now + 8 + rnd.nextInt(8);   // decide once in a while, not every tick
+                if (maceDrop || roll(20 + b.style.shield + (low ? 30 : 0))) { shield(b, now, maceDrop ? 30 : 8 + rnd.nextInt(8)); if (maceDrop) b.antiMace = true; }
+            }
         }
         if (b.blocking) {
-            if (now >= b.shieldUntil || (p.getAttackCooldown() >= 1f && !(t instanceof Player o && o.getAttackCooldown() > 0.9f))) { Nms.stopUsing(b.nms); b.blocking = false; }
+            boolean stillThreat = b.antiMace || (t instanceof Player o3 && d <= 3.6 && o3.getAttackCooldown() > 0.3f);
+            if (now >= b.shieldUntil || !stillThreat) { Nms.stopUsing(b.nms); b.blocking = false; b.antiMace = false; b.shieldNext = now + 6; }
             else { approach(b, t, d, range, now); return; }
         }
         approach(b, t, d, range, now);
@@ -410,6 +415,13 @@ final class Brain {
         p.attack(t); p.swingMainHand();
     }
 
+    /** is o looking roughly at p */
+    static boolean facing(Player o, Player p) {
+        Vector to = p.getLocation().toVector().subtract(o.getLocation().toVector()).setY(0);
+        if (to.lengthSquared() < 0.01) return true;
+        Vector dir = o.getLocation().getDirection().setY(0);
+        return dir.lengthSquared() > 0 && dir.normalize().dot(to.normalize()) > 0.6;
+    }
     void shield(Bot b, long now, int ticks) {
         if (b.blocking) return;
         Player p = b.p;
