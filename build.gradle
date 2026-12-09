@@ -5,4 +5,4 @@ repositories { mavenCentral(); maven { url = 'https://repo.papermc.io/repository
 dependencies { compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'; compileOnly 'de.maxhenkel.voicechat:voicechat-api:2.5.0'; implementation 'com.alphacephei:vosk:0.3.45' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
-jar { archiveFileName = 'CosmicBots-1.21.11.jar'; duplicatesStrategy = DuplicatesStrategy.EXCLUDE; from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } } { exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF' } }
+jar { archiveFileName = 'OakenBots-1.21.11.jar'; duplicatesStrategy = DuplicatesStrategy.EXCLUDE; from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } } { exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF' } }

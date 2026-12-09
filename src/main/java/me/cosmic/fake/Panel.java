@@ -61,7 +61,7 @@ final class Panel implements Listener {
     // ---------------- the simple screen: pick a squad on top, big buttons below
     final Map<UUID, String> sel = new HashMap<>();
     void simple(Player p) {
-        H h = new H("simple", null); make(h, 6, "Bot control panel");
+        H h = new H("simple", null); make(h, 6, "Oaken Bots");
         Map<String, int[]> sq = squads(); String cur = sel.get(p.getUniqueId());
         if (cur == null || !sq.containsKey(cur)) { cur = sq.isEmpty() ? null : sq.keySet().iterator().next(); if (cur != null) sel.put(p.getUniqueId(), cur); }
         final String c = cur;
@@ -125,7 +125,7 @@ final class Panel implements Listener {
 
     // ---------------- main screen
     void main(Player p) {
-        H h = new H("main", null); make(h, 5, "Bots");
+        H h = new H("main", null); make(h, 5, "Oaken Bots");
         int total = pl.bots.size();
         put(h, 4, it(Material.PLAYER_HEAD, ChatColor.YELLOW + "" + total + " bots", free() + " not in a squad"), x -> {});
         put(h, 10, it(Material.EGG, ChatColor.GREEN + "Spawn 10 bots", "around you"), x -> { run(x, "mass-spawn 10"); });

@@ -49,7 +49,7 @@ public final class CosmicBots extends JavaPlugin implements Listener, CommandExe
             if (Bukkit.getPluginManager().getPlugin("voicechat") == null) { getLogger().info("Simple Voice Chat not found: voice orders off (chat orders still work)."); return; }
             try { if (!Voice.start(this)) getLogger().warning("Couldn't hook into Simple Voice Chat."); } catch (Throwable t) { getLogger().warning("Voice orders off: " + t); }
         }, 40L);
-        getLogger().info("CosmicBots 2.5 ready: /player and /pvpbot");
+        getLogger().info("Oaken Bots ready: /player and /pvpbot");
     }
     @Override public void onDisable() { saveBotsNow(); for (Bot b : new ArrayList<>(bots.values())) Nms.remove(b.nms, "Server stopping"); bots.clear(); }
 
