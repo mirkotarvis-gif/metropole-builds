@@ -45,6 +45,17 @@ final class Panel implements Listener {
         for (Bot b : pl.bots.values()) if (b.squad != null) m.computeIfAbsent(b.squad, k -> new int[2])[0]++;
         return m;
     }
+    static String clean(String n) { n = n.trim().replaceAll("[^A-Za-z0-9_-]", "_"); return n.isEmpty() ? "army" : n; }
+    /** spawn n bots and put them all in squad sq with x as leader, once the last one is online */
+    void spawnInto(Player x, String n, String sq) {
+        int k; try { k = Integer.parseInt(n.trim()); } catch (NumberFormatException e) { x.sendMessage(ChatColor.RED + "That's not a number"); return; }
+        String name = sq == null ? nextName() : clean(sq);
+        run(x, "mass-spawn " + k); sel.put(x.getUniqueId(), name);
+        x.sendMessage(ChatColor.GRAY + "They'll join " + ChatColor.WHITE + name + ChatColor.GRAY + " and follow you when they're all in.");
+        Bukkit.getScheduler().runTaskLater(pl, () -> { if (!x.isOnline()) return; run(x, "squad " + name + " all " + x.getName());
+            if (x.getOpenInventory().getTopInventory().getHolder() instanceof H) simple(x); }, 2L * k + 30);
+    }
+    String nextName() { Map<String, int[]> m = squads(); if (!m.containsKey("army")) return "army"; for (int i = 2; ; i++) if (!m.containsKey("army" + i)) return "army" + i; }
     int free() { int n = 0; for (Bot b : pl.bots.values()) if (b.squad == null) n++; return n; }
 
     // ---------------- the simple screen: pick a squad on top, big buttons below
@@ -59,10 +70,8 @@ final class Panel implements Listener {
         for (Map.Entry<String, int[]> e : sq.entrySet()) { if (slot > 7) break; String n = e.getKey(); boolean on = n.equalsIgnoreCase(c);
             ItemStack i = it(on ? Material.LIME_BANNER : Material.WHITE_BANNER, (on ? ChatColor.GREEN + "▶ " : ChatColor.WHITE + "") + n, e.getValue()[0] + " bots", on ? "selected" : "click to select");
             put(h, slot++, i, x -> { sel.put(x.getUniqueId(), n); simple(x); }); }
-        put(h, 8, it(Material.EGG, ChatColor.AQUA + "+ New squad", "spawns bots and makes a squad"), x -> prompt(x, "Squad name?", name -> prompt(x, "How many bots?", num -> {
-            run(x, "mass-spawn " + num.trim()); sel.put(x.getUniqueId(), name.trim());
-            Bukkit.getScheduler().runTaskLater(pl, () -> { run(x, "squad " + name.trim() + " " + num.trim() + " " + x.getName()); simple(x); }, 60L); })));
-        if (c == null) { put(h, 13, it(Material.BARRIER, ChatColor.GRAY + "No squad yet", "click + New squad"), x -> {}); tools(h, p); p.openInventory(h.inv); return; }
+        put(h, 8, it(Material.EGG, ChatColor.AQUA + "+ New squad", "spawns bots and makes a squad"), x -> prompt(x, "Squad name?", name -> prompt(x, "How many bots?", num -> spawnInto(x, num, name))));
+        if (c == null) { put(h, 13, it(Material.LIME_CONCRETE, ChatColor.GREEN + "Start: spawn 10 bots", "they spawn around you, join a squad", "and follow you. That's it."), x -> spawnInto(x, "10", null)); tools(h, p); p.openInventory(h.inv); return; }
         // row 2-3: big orders
         Object[][] b = {{Material.IRON_SWORD, ChatColor.RED + "Attack", "what you look at", "attack"}, {Material.LEAD, ChatColor.GREEN + "Follow", "", "follow"},
                 {Material.FEATHER, ChatColor.YELLOW + "Retreat", "", "retreat"}, {Material.COBWEB, ChatColor.WHITE + "Stay", "", "hold"},
@@ -70,6 +79,10 @@ final class Panel implements Listener {
                 {Material.TNT, ChatColor.DARK_RED + "Destroy", "where you look", "destroy"}};
         for (int i = 0; i < b.length; i++) { Object[] o = b[i]; String w = (String) o[3];
             put(h, 10 + i, it((Material) o[0], (String) o[1], (String) o[2]), x -> { lead(x, c); x.closeInventory(); pl.order(x, new String[]{w}, c); }); }
+        Bot any = null; for (Bot o : pl.bots.values()) if (c.equalsIgnoreCase(o.squad)) { any = o; break; }
+        put(h, 9, it(Material.BOOK, ChatColor.YELLOW + c, sq.get(c)[0] + " bots", "leader: " + (any == null || any.leader == null ? "nobody" : any.leader), "doing: " + (any == null || any.mode == null ? "following / fighting" : any.mode)), x -> {});
+        put(h, 16, it(Material.ARMOR_STAND, ChatColor.YELLOW + "Formation", "type how many per row"), x -> prompt(x, "How many per row?", s2 -> { lead(x, c); pl.order(x, new String[]{"formation", s2.trim()}, c); }));
+        put(h, 18, it(Material.SUGAR, ChatColor.YELLOW + "Scatter"), x -> { lead(x, c); pl.order(x, new String[]{"scatter"}, c); });
         put(h, 26, it(Material.ENDER_EYE, ChatColor.AQUA + "Look at me", "left: stare at you", "right: pick who they stare at"), x -> { lead(x, c); pl.order(x, new String[]{"watch"}, c); });
         put(h, 17, it(Material.RABBIT_FOOT, ChatColor.GREEN + "Jump", "jump in place, each at its own pace", "click again to stop"), x -> { lead(x, c); pl.order(x, new String[]{"jump"}, c); });
         put(h, 19, it(Material.ENDER_PEARL, ChatColor.LIGHT_PURPLE + "Bring here", "teleport to you"), x -> { lead(x, c); run(x, "squad " + c + " tp"); });
@@ -80,17 +93,18 @@ final class Panel implements Listener {
         put(h, 24, it(Material.BLAZE_POWDER, ChatColor.RED + "Rage"), x -> { lead(x, c); pl.order(x, new String[]{"rage"}, c); });
         put(h, 25, it(Material.GOLDEN_APPLE, ChatColor.GREEN + "Heal"), x -> { lead(x, c); pl.order(x, new String[]{"heal"}, c); });
         tools(h, p);
-        put(h, 45, it(Material.BARRIER, ChatColor.RED + "Delete " + c, "shift-click"), null); h.act.put(45, null);
+        put(h, 45, it(Material.BARRIER, ChatColor.RED + "Delete " + c, "removes the squad AND its bots", "shift-click"), null); h.act.put(45, null);
         put(h, 53, it(Material.COMPARATOR, ChatColor.GRAY + "More..."), this::main);
         p.openInventory(h.inv);
     }
 
     /** rows 4-5 of the panel: spawning, kits and the main settings */
     void tools(H h, Player p) {
-        put(h, 27, it(Material.EGG, ChatColor.GREEN + "Spawn 10"), x -> { run(x, "mass-spawn 10"); later(x); });
-        put(h, 28, it(Material.EGG, ChatColor.GREEN + "Spawn 50"), x -> { run(x, "mass-spawn 50"); later(x); });
-        put(h, 29, it(Material.EGG, ChatColor.GREEN + "Spawn 100"), x -> { run(x, "mass-spawn 100"); later(x); });
-        put(h, 30, it(Material.WRITABLE_BOOK, ChatColor.GREEN + "Spawn ...", "type a number"), x -> prompt(x, "How many bots?", n -> { run(x, "mass-spawn " + n.trim()); later(x); }));
+        String into = sel.get(p.getUniqueId()); String where = into == null ? "into a new squad" : "into " + into;
+        put(h, 27, it(Material.EGG, ChatColor.GREEN + "Spawn 10", where), x -> spawnInto(x, "10", into));
+        put(h, 28, it(Material.EGG, ChatColor.GREEN + "Spawn 50", where), x -> spawnInto(x, "50", into));
+        put(h, 29, it(Material.EGG, ChatColor.GREEN + "Spawn 100", where), x -> spawnInto(x, "100", into));
+        put(h, 30, it(Material.WRITABLE_BOOK, ChatColor.GREEN + "Spawn ...", "type a number", where), x -> prompt(x, "How many bots?", n -> spawnInto(x, n, into)));
         put(h, 32, it(Material.ENDER_CHEST, ChatColor.GOLD + "Save kit", "your inventory becomes a kit"), x -> prompt(x, "Kit name?", n -> { run(x, "create-kit " + n.trim()); simple(x); }));
         put(h, 33, it(Material.CHEST, ChatColor.GOLD + "Kits", "give or delete kits"), this::kits);
         put(h, 35, it(Material.TNT, ChatColor.RED + "Remove all bots", "shift-click"), null); h.act.put(35, null);
@@ -118,7 +132,7 @@ final class Panel implements Listener {
         put(h, 11, it(Material.EGG, ChatColor.GREEN + "Spawn 50 bots"), x -> run(x, "mass-spawn 50"));
         put(h, 12, it(Material.EGG, ChatColor.GREEN + "Spawn 100 bots"), x -> run(x, "mass-spawn 100"));
         put(h, 13, it(Material.WRITABLE_BOOK, ChatColor.GREEN + "Spawn a number...", "type how many"), x -> prompt(x, "How many bots?", s -> run(x, "mass-spawn " + s.trim())));
-        put(h, 15, it(Material.WHITE_BANNER, ChatColor.AQUA + "New squad", "puts free bots in a squad", "and makes you the leader"), x -> prompt(x, "Squad name?", name -> prompt(x, "How many bots? (number or 'all')", n -> { run(x, "squad " + name.trim() + " " + n.trim() + " " + x.getName()); Bukkit.getScheduler().runTask(pl, () -> squad(x, name.trim())); })));
+        put(h, 15, it(Material.WHITE_BANNER, ChatColor.AQUA + "New squad", "puts free bots in a squad", "and makes you the leader"), x -> prompt(x, "Squad name?", name -> prompt(x, "How many bots? (number or 'all')", n -> { String nm = clean(name); run(x, "squad " + nm + " " + n.trim() + " " + x.getName()); squad(x, nm); })));
         // squad list
         int slot = 19;
         for (Map.Entry<String, int[]> e : squads().entrySet()) { if (slot > 34) break; if (slot % 9 == 8) slot += 2;
@@ -164,7 +178,7 @@ final class Panel implements Listener {
         put(h, 53, it(Material.LAVA_BUCKET, ChatColor.DARK_RED + "Delete squad + bots", "shift-click"), null); h.act.put(53, null);
         p.openInventory(h.inv);
     }
-    void lead(Player p, String sq) { for (Bot b : pl.bots.values()) if (sq.equalsIgnoreCase(b.squad)) b.leader = p.getName(); }
+    void lead(Player p, String sq) { if (sq == null) return; for (Bot b : pl.bots.values()) if (sq.equalsIgnoreCase(b.squad)) b.leader = p.getName(); }
 
     // ---------------- kits
     void kits(Player p) {
@@ -195,7 +209,7 @@ final class Panel implements Listener {
         if (h.screen.equals("kits") && e.isShiftClick() && s >= 9 && s <= 26) { ItemStack i = e.getCurrentItem(); if (i != null && i.getType() == Material.CHEST) { run(p, "delete-kit " + ChatColor.stripColor(i.getItemMeta().getDisplayName())); kits(p); } return; }
         if (h.screen.equals("kitpick") && e.isRightClick() && s >= 9 && s <= 26) { ItemStack i = e.getCurrentItem(); if (i != null && i.getType() == Material.CHEST) { String k = ChatColor.stripColor(i.getItemMeta().getDisplayName()); prompt(p, "How many bots get " + k + "?", n -> run(p, "squad " + h.squad + " kit " + k + " " + n.trim())); } return; }
         if (e.isRightClick() && e.getCurrentItem() != null && e.getCurrentItem().getType() == Material.ENDER_EYE) {
-            String c = sel.get(p.getUniqueId());
+            String c = sel.get(p.getUniqueId()); if (c == null) return;
             prompt(p, "Who should they look at? Type a player name", n -> { lead(p, c); pl.order(p, new String[]{"watch", n.trim()}, c); });
             return;
         }
