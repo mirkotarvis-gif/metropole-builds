@@ -84,8 +84,21 @@ final class Brain {
     LivingEntity target(Bot b, long now) {
         if (now < b.tgtNext && (b.tgtCache == null || b.tgtCache.isValid() && !b.tgtCache.isDead())) return b.tgtCache;
         LivingEntity t = targetSlow(b, now);
+        if (t != null && giveUp(b, t, now)) { b.ignore.put(t.getUniqueId(), now + 200); if (b.revenge != null && b.revenge.equals(t.getUniqueId())) b.revenge = null; b.warCache = null; t = targetSlow(b, now); }
         b.tgtCache = t; b.tgtNext = now + (t != null ? 4 : 10 + b.lod * 10) + (b.name.hashCode() & 3);
         return t;
+    }
+    /** stop chasing someone who ran far away, or who we can't reach (up on a wall) and aren't getting closer to */
+    boolean giveUp(Bot b, LivingEntity t, long now) {
+        boolean ordered = (b.forced != null && b.forced.equals(t.getUniqueId())) || (t instanceof Player tp && b.targets.stream().anyMatch(n -> n.equalsIgnoreCase(tp.getName())));
+        if (ordered) return false;
+        double d = dist(b.p, t);
+        if (d > st.d("give-up-range")) return true;
+        if (!t.getUniqueId().equals(b.progT)) { b.progT = t.getUniqueId(); b.progD = d; b.progAt2 = now; return false; }
+        if (d < b.progD - 1.5 || d < 3.5) { b.progD = d; b.progAt2 = now; return false; }
+        double dy = t.getLocation().getY() - b.p.getLocation().getY();
+        if (now - b.progAt2 > (dy > 2 ? 140 : 400)) { b.progT = null; return true; }
+        return false;
     }
     LivingEntity targetSlow(Bot b, long now) {
         Player p = b.p; double vd = st.d("view-distance");
@@ -166,6 +179,7 @@ final class Brain {
     boolean valid(Bot b, LivingEntity e, double range, boolean ordered) {
         if (e.equals(b.p) || e.isDead() || !e.isValid() || e instanceof ArmorStand || !e.getWorld().equals(b.p.getWorld())) return false;
         if (dist(b.p, e) > range) return false;
+        if (!ordered) { Long ig = b.ignore.get(e.getUniqueId()); if (ig != null) { if (pl.ticks < ig) return false; b.ignore.remove(e.getUniqueId()); } }
         if (e instanceof Player o) {
             Bot ob = pl.bot(o.getName()); if (ob != null && ob.hidden) return false;
             if (b.squad != null && b.squad.equalsIgnoreCase(pl.squadOf(o))) return false;   // never our own squad or our leader
@@ -336,8 +350,51 @@ final class Brain {
         }
     }
 
+    /** keep a little room from teammates so they don't stack in one clump */
+    void spread(Bot b) {
+        Player p = b.p; Location l = p.getLocation(); double rx = 0, rz = 0;
+        for (Entity e : p.getNearbyEntities(1.8, 1.5, 1.8)) {
+            if (!(e instanceof Player o) || !pl.isBot(o)) continue;
+            double dx = l.getX() - o.getLocation().getX(), dz = l.getZ() - o.getLocation().getZ(), dd = Math.max(0.15, Math.sqrt(dx * dx + dz * dz));
+            double w = (1.8 - dd) / 1.8; rx += dx / dd * w; rz += dz / dd * w;
+        }
+        if (rx * rx + rz * rz < 0.01) return;
+        double yaw = Math.toRadians(l.getYaw());
+        double fwd = rx * -Math.sin(yaw) + rz * Math.cos(yaw), left = rx * Math.cos(yaw) + rz * Math.sin(yaw);
+        b.forward = (float) Math.max(-1, Math.min(1, b.forward + fwd * 1.2));
+        b.strafe = (float) Math.max(-1, Math.min(1, b.strafe + left * 1.2));
+    }
+    /** target is above us: find stairs/slabs/ladders nearby that go up toward them */
+    Location climbGoal(Bot b, LivingEntity t, long now) {
+        Player p = b.p;
+        if (now < b.climbAt) return b.climb;
+        b.climbAt = now + 8;
+        Location me = p.getLocation(); int bx = me.getBlockX(), by = me.getBlockY(), bz = me.getBlockZ();
+        double ty = t.getLocation().getY(); Location best = null; double bs = 1e9;
+        for (int dx = -14; dx <= 14; dx++) for (int dz = -14; dz <= 14; dz++) for (int dy = -1; dy <= 2; dy++) {
+            org.bukkit.block.Block k = p.getWorld().getBlockAt(bx + dx, by + dy, bz + dz);
+            String n = k.getType().name();
+            if (!(n.endsWith("_STAIRS") || n.endsWith("_SLAB") || n.equals("LADDER") || n.equals("SCAFFOLDING"))) continue;
+            if (!k.getRelative(0, 1, 0).isPassable() || !k.getRelative(0, 2, 0).isPassable()) continue;
+            if (k.getY() + 1 > ty + 0.5) continue;
+            double score = Math.sqrt(dx * dx + dz * dz) + k.getLocation().distance(t.getLocation()) * 0.5 - dy * 3;
+            if (score < bs) { bs = score; best = k.getLocation().add(0.5, 1, 0.5); }
+        }
+        return b.climb = best;
+    }
     void approach(Bot b, LivingEntity t, double d, double range, long now) {
         Player p = b.p; double sk = skill(b);
+        double above = t.getLocation().getY() - p.getLocation().getY();
+        if (above > 1.8 && flat(p.getLocation(), t.getLocation()) < 24) {
+            Location g = climbGoal(b, t, now);
+            if (g != null) {
+                face(b, g.clone().add(0, 1.4, 0), Math.max(aimStep(b) * 2, 30));
+                b.forward = 1; b.strafe = 0; run(b, true, now);
+                if (p.getLocation().getBlock().getType() == Material.LADDER || flat(p.getLocation(), g) < 1.2) b.jump = true;
+                unstick(b); spread(b);
+                return;
+            }
+        } else b.climb = null;
         range += b.prefRange * 0.5 + b.style.range;
         if (b.style == Style.RUSHER && d > range) { b.forward = 1; run(b, true, now); }
         if (now < b.pauseUntil && d < range + 3) { b.forward = 0; b.strafe = 0; return; } // a human-like hesitation
@@ -397,6 +454,7 @@ final class Brain {
     boolean looking(Bot b, LivingEntity t, double reach) {
         Location eye = b.p.getEyeLocation();
         return t.getBoundingBox().expand(god(b) ? 0.2 : 0.1).rayTrace(eye.toVector(), eye.getDirection(), reach + 1) != null;
+        spread(b);
     }
     void hit(Bot b, LivingEntity t, long now) {
         Player p = b.p;

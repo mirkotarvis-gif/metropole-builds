@@ -57,7 +57,7 @@ final class Bot {
     // ---- formation / squad
     String squad; String leader; double offRight, offBack;
     double bestD = 1e9; long progAt, escapeAt; int escapeTry;
-    String mode, watch; long shieldNext; long modeUntil; Location modeSpot; double spread = 1;
+    String mode, watch; long shieldNext; java.util.Map<java.util.UUID, Long> ignore = new java.util.HashMap<>(); org.bukkit.Location climb; long climbAt, progAt2; double progD = 1e9; java.util.UUID progT; long modeUntil; Location modeSpot; double spread = 1;
     boolean asleep; LivingEntity warCache; long warAt = -100;
     // ---- human feel
     final java.util.ArrayDeque<Location> hist = new java.util.ArrayDeque<>(); // where the target was over the last ticks (reaction lag)
