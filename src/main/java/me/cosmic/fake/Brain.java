@@ -434,6 +434,7 @@ final class Brain {
                 for (Bot o : sq) if (o != b && dist(o.p, p) < 1.3) { b.strafe = b.strafeDir; break; }
             }
         }
+        spread(b);
     }
 
     /** like a real crosshair: a web or wall between us and them eats the click */
@@ -454,7 +455,6 @@ final class Brain {
     boolean looking(Bot b, LivingEntity t, double reach) {
         Location eye = b.p.getEyeLocation();
         return t.getBoundingBox().expand(god(b) ? 0.2 : 0.1).rayTrace(eye.toVector(), eye.getDirection(), reach + 1) != null;
-        spread(b);
     }
     void hit(Bot b, LivingEntity t, long now) {
         Player p = b.p;
