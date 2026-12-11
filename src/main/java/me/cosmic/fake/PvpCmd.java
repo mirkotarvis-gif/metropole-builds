@@ -32,6 +32,13 @@ final class PvpCmd implements CommandExecutor, TabCompleter {
         if (a[0].equalsIgnoreCase("bot-management") && a.length > 1) a = Arrays.copyOfRange(a, 1, a.length);
         try {
             switch (a[0].toLowerCase(Locale.ROOT)) {
+                case "allow", "disallow", "allowed" -> {
+                    String sub = a[0].toLowerCase(Locale.ROOT);
+                    if (sub.equals("allowed") || a.length < 2) { s.sendMessage(Y + "Can use bots: " + W + String.join(", ", pl.allowed)); return true; }
+                    if (sub.equals("allow")) pl.allowed.add(a[1]); else pl.allowed.remove(a[1]);
+                    try { java.nio.file.Files.write(new java.io.File(pl.getDataFolder(), "allowed.txt").toPath(), new ArrayList<>(pl.allowed)); } catch (Exception ignored) { }
+                    s.sendMessage(Y + a[1] + W + (sub.equals("allow") ? " can now use the bots" : " can't use the bots anymore"));
+                }
                 case "spawn" -> {
                     String n = a.length > 1 ? a[1] : pl.randomName();
                     Location l = s instanceof Player p ? p.getLocation() : Bukkit.getWorlds().get(0).getSpawnLocation();
